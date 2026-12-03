@@ -132,11 +132,16 @@
     .controls {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      flex-wrap: wrap;
+      gap: 0.55rem;
     }
 
     .hint {
-      font-size: 0.72rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+      font-size: 0.7rem;
       color: var(--dim);
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -203,8 +208,8 @@
 
     .typing-stage {
       position: relative;
-      padding: 2.25rem 1.75rem;
-      min-height: 180px;
+      padding: 1.1rem 1.15rem;
+      min-height: 150px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -239,23 +244,27 @@
     }
 
     .theme-select {
+      appearance: none;
+      -webkit-appearance: none;
       background: var(--surface);
-      color: var(--text);
+      color: var(--accent);
       border: 1px solid var(--border);
       border-radius: 2px;
-      padding: 0.45rem 0.65rem;
+      padding: 0.5rem 0.85rem;
       font-family: var(--font);
-      font-size: 0.74rem;
+      font-size: 0.76rem;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.12em;
       cursor: pointer;
       outline: none;
-      transition: border-color 180ms ease;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
     }
 
     .theme-select:hover,
     .theme-select:focus {
       border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(var(--glow-rgb), 0.2);
     }
 
     .pb-banner {
