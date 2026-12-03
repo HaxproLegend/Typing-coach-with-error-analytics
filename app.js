@@ -311,6 +311,46 @@
       letter-spacing: 0.1em;
     }
 
+    .live-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+
+    .live-hud-item strong {
+      color: var(--accent);
+      font-size: 0.95rem;
+      margin-left: 0.35rem;
+    }
+
+    /* LIGHT MODE (EDITORIAL PAPER) */
+    body.light-mode:not(.frutiger-aero):not(.night-glass) {
+      --bg: #f4f4ef;
+      --surface: #ffffff;
+      --border: #d4d4ce;
+      --dim: #737373;
+      --text: #111111;
+      --accent: #0f766e;
+      --neon: #0f766e;
+      --error: #dc2626;
+      --glow-rgb: 15, 118, 110;
+      background-image:
+        radial-gradient(ellipse 65% 40% at 50% 0%, rgba(15, 118, 110, 0.06), transparent 70%),
+        linear-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+    }
+
+    body.light-mode:not(.frutiger-aero):not(.night-glass) .grain-overlay {
+      opacity: 0.12;
+    }
+
     .settings-panel {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -334,6 +374,35 @@
     .passage.view-scroll {
       white-space: nowrap;
       overflow: hidden;
+    }
+
+    .passage.view-tape {
+      white-space: nowrap;
+      overflow: hidden;
+      scroll-behavior: smooth;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    }
+
+    .passage.view-tape .word {
+      display: inline-block;
+      transition: opacity 240ms ease;
+    }
+
+    .passage.view-tape .word.fade-done {
+      opacity: 0.25;
+    }
+
+    .passage.view-tape .word.fade-active {
+      opacity: 1;
+    }
+
+    .passage.view-tape .word.fade-near {
+      opacity: 0.85;
+    }
+
+    .passage.view-tape .word.fade-far {
+      opacity: 0.45;
     }
 
     .passage.view-scroll .word {
@@ -370,6 +439,177 @@
       width: 0.6em;
       height: 3px !important;
       transform: translateY(1.35em);
+    }
+
+    /* LIQUID GLASS / FRUTIGER AERO (DARKENED & SOFTENED GRASSY HD) */
+    body.frutiger-aero {
+      cursor: default;
+      color: #f0fdf4;
+      background-color: #0b2938;
+      background-image:
+        linear-gradient(180deg, rgba(4, 18, 28, 0.36) 0%, rgba(4, 24, 16, 0.42) 100%),
+        radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.08) 28%, transparent 55%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%230369a1'/%3E%3Cstop offset='48%25' stop-color='%230ea5e9'/%3E%3Cstop offset='72%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%2314532d'/%3E%3C/linearGradient%3E%3Cfilter id='soft'%3E%3CfeGaussianBlur stdDeviation='6'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='1440' height='900' fill='url(%23sky)'/%3E%3Cg filter='url(%23soft)'%3E%3Cpath d='M0,640 Q360,540 720,620 T1440,590 L1440,900 L0,900 Z' fill='%2322c55e' opacity='0.78'/%3E%3Cpath d='M0,700 Q420,620 840,710 T1440,670 L1440,900 L0,900 Z' fill='%2315803d' opacity='0.9'/%3E%3Ccircle cx='240' cy='180' r='90' fill='%23ffffff' opacity='0.22'/%3E%3Ccircle cx='1180' cy='240' r='130' fill='%23ffffff' opacity='0.16'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: cover;
+      background-attachment: fixed;
+    }
+
+    body.frutiger-aero .grain-overlay {
+      display: none;
+    }
+
+    body.frutiger-aero .header {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+    }
+
+    body.frutiger-aero .title {
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 40, 80, 0.28);
+    }
+
+    body.frutiger-aero .title span {
+      color: #e0f2fe;
+      text-shadow: 0 0 12px rgba(255, 255, 255, 0.65);
+    }
+
+    body.frutiger-aero .glass-card {
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.12) 55%, rgba(255, 255, 255, 0.22) 100%);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      border-radius: 26px;
+      box-shadow: 0 14px 36px rgba(0, 40, 80, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 8px rgba(255, 255, 255, 0.25);
+    }
+
+    .aero-bubbles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      display: none;
+    }
+
+    body.frutiger-aero .aero-bubbles,
+    body.night-glass .aero-bubbles {
+      display: block;
+    }
+
+    /* NIGHT SKY CYBERPUNK REFRACTIVE GLASS */
+    body.night-glass {
+      cursor: default;
+      color: #e2e8f0;
+      background-color: #050816;
+      background-image:
+        radial-gradient(circle at 18% 22%, rgba(0, 229, 255, 0.26) 0%, transparent 38%),
+        radial-gradient(circle at 82% 28%, rgba(255, 42, 133, 0.24) 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(184, 41, 255, 0.22) 0%, transparent 45%),
+        linear-gradient(180deg, #040714 0%, #0b132b 55%, #120826 100%);
+      background-attachment: fixed;
+    }
+
+    body.night-glass .grain-overlay {
+      display: none;
+    }
+
+    body.night-glass .glass-card {
+      background: linear-gradient(155deg, rgba(15, 23, 42, 0.48) 0%, rgba(15, 23, 42, 0.18) 60%, rgba(30, 41, 59, 0.35) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      border-radius: 26px;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 10px rgba(0, 229, 255, 0.12);
+    }
+
+    body.night-glass .stat-box,
+    body.night-glass .word-chart-wrap {
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    body.night-glass .btn,
+    body.night-glass .theme-select {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+      color: var(--accent);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .aero-bubble {
+      position: absolute;
+      bottom: -140px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.22) 32%, rgba(255, 255, 255, 0.05) 68%, rgba(255, 255, 255, 0.45) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.45), 0 8px 24px rgba(0, 60, 120, 0.1);
+      animation: aeroFloat linear infinite;
+    }
+
+    @keyframes aeroFloat {
+      0% { transform: translateY(0) translateX(0) scale(0.95); opacity: 0; }
+      10% { opacity: 0.85; }
+      90% { opacity: 0.85; }
+      100% { transform: translateY(-115vh) translateX(28px) scale(1.06); opacity: 0; }
+    }
+
+    body.frutiger-aero .stat-box,
+    body.frutiger-aero .word-chart-wrap {
+      background: rgba(255, 255, 255, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    body.frutiger-aero .stat-label,
+    body.frutiger-aero .hint,
+    body.frutiger-aero .setting-item label {
+      color: #1e3a2f;
+    }
+
+    body.frutiger-aero .stat-value,
+    body.frutiger-aero .section-title,
+    body.frutiger-aero .timer-display {
+      color: #0369a1;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    body.frutiger-aero .section-title::before {
+      border-color: #0284c7;
+      box-shadow: 0 0 8px rgba(2, 132, 199, 0.4);
+    }
+
+    body.frutiger-aero .btn,
+    body.frutiger-aero .theme-select {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(224, 242, 254, 0.5));
+      color: #0c4a6e;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(0, 40, 80, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    body.frutiger-aero .btn:hover {
+      background: linear-gradient(180deg, #ffffff, #bae6fd);
+      color: #0369a1;
+    }
+
+    body.frutiger-aero .char {
+      color: rgba(11, 37, 28, 0.42);
+    }
+
+    body.frutiger-aero .char.correct {
+      color: #047857;
+      text-shadow: 0 0 8px rgba(16, 185, 129, 0.25);
+    }
+
+    body.frutiger-aero .char.incorrect {
+      color: #dc2626;
+      text-shadow: none;
+    }
+
+    body.frutiger-aero .caret {
+      background-color: #0284c7;
+      box-shadow: 0 0 10px rgba(2, 132, 199, 0.6);
     }
 
     .passage {
@@ -578,6 +818,8 @@
     remainingSeconds: 0,
     chartInstance: null,
     settings: {
+      visualStyle: 'brutalist',
+      lightMode: false,
       view: 'standard',
       caretStyle: 'line',
       fontSize: 'medium',
@@ -591,6 +833,10 @@
   let typingStageEl;
   let timerEl;
   let liveWpmEl;
+  let hudTimeEl;
+  let hudWpmEl;
+  let hudAvgWpmEl;
+  let hudAccEl;
   let settingsEl;
   let resultsEl;
   let historyEl;
@@ -607,6 +853,27 @@
     const grain = document.createElement('div');
     grain.className = 'grain-overlay';
     document.body.appendChild(grain);
+
+    const bubblesWrap = document.createElement('div');
+    bubblesWrap.className = 'aero-bubbles';
+    [
+      { left: '8%', size: 68, dur: 14, delay: 0 },
+      { left: '22%', size: 42, dur: 11, delay: 2 },
+      { left: '38%', size: 96, dur: 18, delay: 4 },
+      { left: '56%', size: 54, dur: 13, delay: 1 },
+      { left: '72%', size: 84, dur: 16, delay: 3 },
+      { left: '88%', size: 48, dur: 12, delay: 5 }
+    ].forEach((b) => {
+      const el = document.createElement('div');
+      el.className = 'aero-bubble';
+      el.style.left = b.left;
+      el.style.width = `${b.size}px`;
+      el.style.height = `${b.size}px`;
+      el.style.animationDuration = `${b.dur}s`;
+      el.style.animationDelay = `${b.delay}s`;
+      bubblesWrap.appendChild(el);
+    });
+    document.body.appendChild(bubblesWrap);
 
     const container = document.createElement('div');
     container.className = 'container';
@@ -707,12 +974,39 @@
       settingsBtn.blur();
     });
 
-    controls.append(hint, timeSelect, modeSelect, themeSelect, guideLink, settingsBtn, restartBtn);
+    const lightDarkBtn = document.createElement('button');
+    lightDarkBtn.type = 'button';
+    lightDarkBtn.className = 'btn';
+    lightDarkBtn.id = 'light-dark-btn';
+    lightDarkBtn.textContent = state.settings.lightMode ? '🌙 Dark' : '☀️ Light';
+    lightDarkBtn.addEventListener('click', () => {
+      state.settings.lightMode = !state.settings.lightMode;
+      if (state.settings.visualStyle === 'aero' && !state.settings.lightMode) {
+        state.settings.visualStyle = 'night-glass';
+      } else if (state.settings.visualStyle === 'night-glass' && state.settings.lightMode) {
+        state.settings.visualStyle = 'aero';
+      }
+      saveSettings();
+      applySettings();
+      lightDarkBtn.textContent = state.settings.lightMode ? '🌙 Dark' : '☀️ Light';
+      lightDarkBtn.blur();
+    });
+
+    controls.append(hint, timeSelect, modeSelect, themeSelect, guideLink, settingsBtn, restartBtn, lightDarkBtn);
     header.append(title, controls);
 
     settingsEl = document.createElement('section');
     settingsEl.className = 'glass-card settings-panel hidden';
     buildSettingsPanel();
+
+    const liveHudEl = document.createElement('section');
+    liveHudEl.className = 'glass-card live-hud';
+    liveHudEl.innerHTML = `
+      <span class="live-hud-item">Time: <strong id="hud-time">--</strong></span>
+      <span class="live-hud-item">WPM: <strong id="hud-wpm">0</strong></span>
+      <span class="live-hud-item">Avg WPM: <strong id="hud-avg-wpm">0</strong></span>
+      <span class="live-hud-item">Accuracy: <strong id="hud-acc">100%</strong></span>
+    `;
 
     typingStageEl = document.createElement('section');
     typingStageEl.className = 'glass-card typing-stage';
@@ -735,10 +1029,14 @@
     resultsEl.className = 'glass-card hidden';
 
     historyEl = document.createElement('section');
-    historyEl.className = 'glass-card';
+    historyEl.className = 'glass-card hidden';
 
-    container.append(header, settingsEl, typingStageEl, resultsEl, historyEl);
+    container.append(header, settingsEl, liveHudEl, typingStageEl, resultsEl, historyEl);
     app.appendChild(container);
+    hudTimeEl = document.getElementById('hud-time');
+    hudWpmEl = document.getElementById('hud-wpm');
+    hudAvgWpmEl = document.getElementById('hud-avg-wpm');
+    hudAccEl = document.getElementById('hud-acc');
   }
 
   function loadSettings() {
@@ -762,9 +1060,16 @@
 
   function applySettings() {
     if (!passageEl || !caretEl) return;
-    passageEl.classList.remove('view-scroll', 'view-fade');
+    document.body.classList.toggle('light-mode', Boolean(state.settings.lightMode));
+    document.body.classList.toggle('frutiger-aero', state.settings.visualStyle === 'aero');
+    document.body.classList.toggle('night-glass', state.settings.visualStyle === 'night-glass');
+    const ldBtn = document.getElementById('light-dark-btn');
+    if (ldBtn) ldBtn.textContent = state.settings.lightMode ? '🌙 Dark' : '☀️ Light';
+
+    passageEl.classList.remove('view-scroll', 'view-fade', 'view-tape');
     if (state.settings.view === 'scroll') passageEl.classList.add('view-scroll');
     if (state.settings.view === 'fade') passageEl.classList.add('view-fade');
+    if (state.settings.view === 'tape') passageEl.classList.add('view-tape');
 
     const sizes = { small: '1.15rem', medium: '1.5rem', large: '1.95rem' };
     passageEl.style.fontSize = sizes[state.settings.fontSize] || sizes.medium;
@@ -809,10 +1114,16 @@
     };
 
     settingsEl.append(
+      makeSelect('Visual Style', 'visualStyle', [
+        ['brutalist', 'Brutalist Neon'],
+        ['aero', 'Liquid Glass (Aero)'],
+        ['night-glass', 'Night Glass (Cyberpunk)']
+      ]),
       makeSelect('Typing View', 'view', [
         ['standard', 'Standard'],
         ['scroll', 'Caret Scroll'],
-        ['fade', 'Fade Focus']
+        ['fade', 'Fade Focus'],
+        ['tape', 'Tape Flow']
       ]),
       makeSelect('Caret Style', 'caretStyle', [
         ['line', 'Line'],
@@ -843,7 +1154,7 @@
 
     wordEls.forEach((el, idx) => {
       el.classList.remove('fade-done', 'fade-active', 'fade-near', 'fade-far');
-      if (state.settings.view !== 'fade') return;
+      if (state.settings.view !== 'fade' && state.settings.view !== 'tape') return;
       const diff = idx - curIdx;
       if (diff < 0) el.classList.add('fade-done');
       else if (diff === 0) el.classList.add('fade-active');
@@ -853,7 +1164,8 @@
   }
 
   function generatePassage() {
-    const count = state.timeMode === 'words' ? PASSAGE_WORD_COUNT : 45;
+    const wordCounts = { small: 40, medium: PASSAGE_WORD_COUNT, large: 16 };
+    const count = state.timeMode === 'words' ? (wordCounts[state.settings.fontSize] || PASSAGE_WORD_COUNT) : 55;
     const punct = ['.', ',', '!', '?', ';', ':'];
     const selected = [];
     for (let i = 0; i < count; i++) {
@@ -923,8 +1235,9 @@
     const node = state.charNodes[targetIdx];
     if (!node) return;
 
-    if (state.settings.view === 'scroll') {
-      const offsetInPassage = node.el.offsetLeft - passageEl.clientWidth * 0.35;
+    if (state.settings.view === 'scroll' || state.settings.view === 'tape') {
+      const ratio = state.settings.view === 'tape' ? 0.45 : 0.35;
+      const offsetInPassage = node.el.offsetLeft - passageEl.clientWidth * ratio;
       passageEl.scrollLeft = Math.max(0, offsetInPassage);
     }
 
@@ -1196,6 +1509,7 @@
     saveAttempt(attempt);
     renderResults(attempt, isNewPb, wordSpeeds);
     renderHistory();
+    historyEl.classList.remove('hidden');
   }
 
   function renderResults(attempt, isNewPb = false, wordSpeeds = []) {
@@ -1349,7 +1663,9 @@
         timerEl.classList.remove('hidden');
         state.timerInterval = setInterval(() => {
           state.remainingSeconds -= 1;
-          timerEl.textContent = `${Math.max(0, state.remainingSeconds)}s`;
+          const tText = `${Math.max(0, state.remainingSeconds)}s`;
+          timerEl.textContent = tText;
+          if (hudTimeEl) hudTimeEl.textContent = tText;
           if (state.remainingSeconds <= 0) {
             finishTest();
           }
@@ -1390,10 +1706,18 @@
     updateWordViewClasses();
     updateCaretPosition();
 
-    if (state.settings.showLiveWpm && liveWpmEl && state.startTime) {
+    if (state.startTime) {
       const mins = (performance.now() - state.startTime) / 60000;
       const liveWpm = mins > 0 ? Math.round((state.correctKeystrokes / 5) / mins) : 0;
-      liveWpmEl.textContent = `${liveWpm} WPM`;
+      const liveAcc = calculateAccuracy(state.correctKeystrokes, state.totalKeystrokes);
+      if (hudWpmEl) hudWpmEl.textContent = String(liveWpm);
+      if (hudAccEl) hudAccEl.textContent = `${liveAcc}%`;
+      if (state.timeMode === 'words' && hudTimeEl) {
+        hudTimeEl.textContent = `${Math.floor((performance.now() - state.startTime) / 1000)}s`;
+      }
+      if (state.settings.showLiveWpm && liveWpmEl) {
+        liveWpmEl.textContent = `${liveWpm} WPM`;
+      }
     }
 
     if (state.cursor >= state.charNodes.length) {
@@ -1429,8 +1753,18 @@
       state.remainingSeconds = Number(state.timeMode);
       timerEl.textContent = `${state.remainingSeconds}s`;
       timerEl.classList.remove('hidden');
+      if (hudTimeEl) hudTimeEl.textContent = `${state.remainingSeconds}s`;
     } else {
       timerEl.classList.add('hidden');
+      if (hudTimeEl) hudTimeEl.textContent = '0s';
+    }
+
+    if (hudWpmEl) hudWpmEl.textContent = '0';
+    if (hudAccEl) hudAccEl.textContent = '100%';
+    if (hudAvgWpmEl) {
+      const prev = loadAttempts();
+      const avg = prev.length > 0 ? Math.round(prev.reduce((s, a) => s + (a.wpm || 0), 0) / prev.length) : 0;
+      hudAvgWpmEl.textContent = String(avg);
     }
 
     if (liveWpmEl) {
@@ -1438,6 +1772,7 @@
     }
     resultsEl.classList.add('hidden');
     resultsEl.innerHTML = '';
+    historyEl.classList.add('hidden');
     renderPassage();
     applySettings();
   }
