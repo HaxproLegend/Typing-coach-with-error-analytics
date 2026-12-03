@@ -25,16 +25,29 @@
   ];
 
   const STORAGE_KEY = 'typingCoachAttempts';
+  const THEME_STORAGE_KEY = 'typingCoachTheme';
   const PASSAGE_WORD_COUNT = 25;
+
+  const THEMES = {
+    acid: { name: 'Acid Yellow', accent: '#e8ff00', error: '#ff4d00', rgb: '232, 255, 0' },
+    mint: { name: 'Cyber Mint', accent: '#00ffa3', error: '#ff2e63', rgb: '0, 255, 163' },
+    cyan: { name: 'Electric Cyan', accent: '#00e5ff', error: '#ff3b6b', rgb: '0, 229, 255' },
+    magenta: { name: 'Hot Magenta', accent: '#ff2a85', error: '#ff9e00', rgb: '255, 42, 133' },
+    violet: { name: 'Solar Violet', accent: '#b829ff', error: '#ff4d00', rgb: '184, 41, 255' }
+  };
 
   const CSS = `
     :root {
-      --bg: #050505;
-      --surface: #0c0c0f;
-      --dim: #4a4a55;
-      --text: #e6e6ee;
-      --neon: #00ffa3;
-      --error: #ff2e63;
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --border: #222222;
+      --accent: #e8ff00;
+      --accent2: #ff4d00;
+      --dim: #666666;
+      --text: #f0f0f0;
+      --neon: #e8ff00;
+      --error: #ff4d00;
+      --glow-rgb: 232, 255, 0;
       --font: 'JetBrains Mono', 'Fira Code', ui-monospace, Menlo, Consolas, monospace;
     }
 
@@ -51,12 +64,16 @@
       font-family: var(--font);
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
+      cursor: crosshair;
     }
 
     body {
       background-image:
-        radial-gradient(ellipse 65% 40% at 50% 0%, rgba(0, 255, 163, 0.08), transparent 70%),
-        radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.85) 100%);
+        radial-gradient(ellipse 65% 40% at 50% 0%, rgba(var(--glow-rgb), 0.08), transparent 70%),
+        radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.82) 100%),
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
       background-attachment: fixed;
     }
 
@@ -65,9 +82,8 @@
       inset: 0;
       pointer-events: none;
       z-index: 9999;
-      opacity: 0.07;
-      mix-blend-mode: overlay;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.4;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
     }
 
     .container {
@@ -86,19 +102,22 @@
       justify-content: space-between;
       gap: 1rem;
       flex-wrap: wrap;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
     }
 
     .title {
       margin: 0;
       font-size: clamp(1.1rem, 2.5vw, 1.45rem);
-      font-weight: 600;
+      font-weight: 700;
       letter-spacing: -0.02em;
+      text-transform: uppercase;
       color: var(--text);
     }
 
     .title span {
-      color: var(--neon);
-      text-shadow: 0 0 12px rgba(0, 255, 163, 0.35);
+      color: var(--accent);
+      text-shadow: 0 0 12px rgba(232, 255, 0, 0.3);
     }
 
     .controls {
@@ -108,38 +127,41 @@
     }
 
     .hint {
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       color: var(--dim);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
     }
 
     .hint kbd {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 5px;
-      padding: 0.15rem 0.4rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 0.15rem 0.45rem;
       color: var(--text);
       font-family: var(--font);
-      font-size: 0.75rem;
+      font-size: 0.72rem;
     }
 
     .btn {
-      background: rgba(12, 12, 15, 0.85);
-      color: var(--neon);
-      border: 1px solid rgba(0, 255, 163, 0.35);
-      border-radius: 10px;
+      background: var(--surface);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 2px;
       padding: 0.5rem 1rem;
       font-family: var(--font);
-      font-size: 0.85rem;
-      font-weight: 600;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
       cursor: pointer;
-      transition: background 180ms ease, box-shadow 180ms ease, transform 150ms ease, border-color 180ms ease;
-      box-shadow: 0 0 12px rgba(0, 255, 163, 0.12);
+      transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 150ms ease;
     }
 
     .btn:hover {
-      background: rgba(0, 255, 163, 0.1);
-      border-color: var(--neon);
-      box-shadow: 0 0 20px rgba(0, 255, 163, 0.35);
+      background: var(--accent);
+      color: var(--bg);
+      box-shadow: 0 0 18px rgba(232, 255, 0, 0.35);
     }
 
     .btn:active {
@@ -148,22 +170,19 @@
 
     .btn-danger {
       color: var(--error);
-      border-color: rgba(255, 46, 99, 0.35);
-      box-shadow: 0 0 10px rgba(255, 46, 99, 0.1);
+      border-color: var(--error);
     }
 
     .btn-danger:hover {
-      background: rgba(255, 46, 99, 0.12);
-      border-color: var(--error);
-      box-shadow: 0 0 18px rgba(255, 46, 99, 0.35);
+      background: var(--error);
+      color: var(--bg);
+      box-shadow: 0 0 18px rgba(255, 77, 0, 0.35);
     }
 
     .glass-card {
-      background: rgba(12, 12, 15, 0.75);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
       padding: 1.75rem;
       transition: border-color 200ms ease, box-shadow 200ms ease;
     }
@@ -175,6 +194,96 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
+    }
+
+    .typing-stage.pulse-ok {
+      border-color: rgba(var(--glow-rgb), 0.5);
+      box-shadow: 0 0 26px rgba(var(--glow-rgb), 0.14), inset 0 0 18px rgba(var(--glow-rgb), 0.05);
+    }
+
+    .typing-stage.pulse-err {
+      border-color: rgba(255, 77, 0, 0.55);
+      box-shadow: 0 0 24px rgba(255, 77, 0, 0.16), inset 0 0 16px rgba(255, 77, 0, 0.06);
+    }
+
+    .spark {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent), 0 0 18px rgba(var(--glow-rgb), 0.8);
+      pointer-events: none;
+      z-index: 3;
+      animation: sparkPop 420ms ease-out forwards;
+    }
+
+    @keyframes sparkPop {
+      0% { transform: translate(-50%, -50%) scale(1); opacity: 0.95; }
+      100% { transform: translate(-50%, -18px) scale(0.1); opacity: 0; }
+    }
+
+    .theme-select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 0.45rem 0.65rem;
+      font-family: var(--font);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 180ms ease;
+    }
+
+    .theme-select:hover,
+    .theme-select:focus {
+      border-color: var(--accent);
+    }
+
+    .pb-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 0.85rem;
+      margin-bottom: 1.25rem;
+      background: rgba(var(--glow-rgb), 0.12);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      box-shadow: 0 0 22px rgba(var(--glow-rgb), 0.35);
+      animation: pbPulse 1.4s ease-in-out infinite alternate, pbSlideIn 380ms cubic-bezier(0.2, 0.9, 0.2, 1);
+    }
+
+    @keyframes pbPulse {
+      from { box-shadow: 0 0 14px rgba(var(--glow-rgb), 0.28); }
+      to { box-shadow: 0 0 28px rgba(var(--glow-rgb), 0.65); }
+    }
+
+    @keyframes pbSlideIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .word-chart-wrap {
+      margin: 1.5rem 0;
+      padding: 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+    }
+
+    .word-chart-svg {
+      width: 100%;
+      height: 150px;
+      display: block;
+      overflow: visible;
     }
 
     .passage {
@@ -199,24 +308,23 @@
     }
 
     .char.correct {
-      color: var(--neon);
-      text-shadow: 0 0 8px rgba(0, 255, 163, 0.38);
+      color: var(--accent);
+      text-shadow: 0 0 8px rgba(232, 255, 0, 0.3);
     }
 
     .char.incorrect {
       color: var(--error);
-      text-shadow: 0 0 8px rgba(255, 46, 99, 0.45);
+      text-shadow: 0 0 8px rgba(255, 77, 0, 0.4);
       text-decoration: underline;
-      text-decoration-color: rgba(255, 46, 99, 0.6);
+      text-decoration-color: rgba(255, 77, 0, 0.7);
       text-underline-offset: 4px;
     }
 
     .caret {
       position: absolute;
       width: 2px;
-      background-color: var(--neon);
-      box-shadow: 0 0 10px var(--neon), 0 0 20px rgba(0, 255, 163, 0.65);
-      border-radius: 2px;
+      background-color: var(--accent);
+      box-shadow: 0 0 10px var(--accent), 0 0 20px rgba(232, 255, 0, 0.55);
       pointer-events: none;
       transition: left 150ms ease, top 150ms ease, height 150ms ease;
       z-index: 2;
@@ -230,33 +338,47 @@
     }
 
     .stat-box {
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 2px;
       padding: 1.1rem 1.25rem;
     }
 
     .stat-label {
-      font-size: 0.78rem;
+      font-size: 0.68rem;
       color: var(--dim);
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.22em;
       margin-bottom: 0.4rem;
     }
 
     .stat-value {
       font-size: clamp(1.6rem, 3.5vw, 2.2rem);
       font-weight: 700;
-      color: var(--neon);
-      text-shadow: 0 0 16px rgba(0, 255, 163, 0.45);
+      color: var(--accent);
+      text-shadow: 0 0 14px rgba(232, 255, 0, 0.35);
     }
 
     .section-title {
       margin: 0 0 1rem;
-      font-size: 0.95rem;
+      font-size: 0.72rem;
       font-weight: 600;
-      color: var(--text);
-      letter-spacing: 0.02em;
+      color: var(--accent);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .section-title::before {
+      content: '';
+      width: 0.42rem;
+      height: 0.42rem;
+      flex: 0 0 0.42rem;
+      border: 1px solid var(--accent);
+      transform: rotate(45deg);
+      box-shadow: 0 0 8px rgba(232, 255, 0, 0.4);
     }
 
     .error-chips {
@@ -266,9 +388,10 @@
     }
 
     .error-chip {
-      background: rgba(255, 46, 99, 0.08);
-      border: 1px solid rgba(255, 46, 99, 0.25);
-      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 2px solid var(--error);
+      border-radius: 2px;
       padding: 0.4rem 0.75rem;
       font-size: 0.85rem;
       color: var(--text);
@@ -297,32 +420,32 @@
     .history-list td {
       text-align: left;
       padding: 0.65rem 0.5rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid var(--border);
     }
 
     .history-list th {
       color: var(--dim);
       font-weight: 500;
-      font-size: 0.78rem;
+      font-size: 0.7rem;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.16em;
     }
 
     .history-list td.neon {
-      color: var(--neon);
-      font-weight: 600;
+      color: var(--accent);
+      font-weight: 700;
     }
 
     .empty-state {
       color: var(--dim);
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       margin: 0.5rem 0;
     }
 
     .overall-errors {
       margin-top: 1.5rem;
       padding-top: 1.25rem;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      border-top: 1px solid var(--border);
     }
 
     .hidden {
@@ -360,7 +483,9 @@
     currentStreak: 0,
     longestStreak: 0,
     errorsByChar: {},
-    everErroredAt: new Set()
+    everErroredAt: new Set(),
+    wordTimings: [],
+    currentWordIdx: 0
   };
 
   let passageEl;
@@ -399,6 +524,23 @@
     hint.className = 'hint';
     hint.innerHTML = '<kbd>Tab</kbd> to restart';
 
+    const themeSelect = document.createElement('select');
+    themeSelect.className = 'theme-select';
+    themeSelect.setAttribute('aria-label', 'Select neon theme');
+    Object.entries(THEMES).forEach(([key, t]) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = t.name;
+      themeSelect.appendChild(opt);
+    });
+    const savedTheme = loadTheme();
+    themeSelect.value = savedTheme;
+    applyTheme(savedTheme);
+    themeSelect.addEventListener('change', (e) => {
+      applyTheme(e.target.value);
+      themeSelect.blur();
+    });
+
     const restartBtn = document.createElement('button');
     restartBtn.type = 'button';
     restartBtn.className = 'btn';
@@ -408,7 +550,7 @@
       resetTest();
     });
 
-    controls.append(hint, restartBtn);
+    controls.append(hint, themeSelect, restartBtn);
     header.append(title, controls);
 
     typingStageEl = document.createElement('section');
@@ -576,6 +718,90 @@
     }
   }
 
+  function loadTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      return saved && THEMES[saved] ? saved : 'acid';
+    } catch {
+      return 'acid';
+    }
+  }
+
+  function applyTheme(key) {
+    const theme = THEMES[key] || THEMES.acid;
+    const root = document.documentElement.style;
+    root.setProperty('--accent', theme.accent);
+    root.setProperty('--neon', theme.accent);
+    root.setProperty('--error', theme.error);
+    root.setProperty('--glow-rgb', theme.rgb);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, key);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function pulseStage(isCorrect) {
+    if (!typingStageEl) return;
+    typingStageEl.classList.remove('pulse-ok', 'pulse-err');
+    void typingStageEl.offsetWidth;
+    typingStageEl.classList.add(isCorrect ? 'pulse-ok' : 'pulse-err');
+    clearTimeout(typingStageEl._pulseTimer);
+    typingStageEl._pulseTimer = setTimeout(() => {
+      typingStageEl.classList.remove('pulse-ok', 'pulse-err');
+    }, 180);
+  }
+
+  function spawnSpark() {
+    if (!caretEl || !typingStageEl) return;
+    const spark = document.createElement('span');
+    spark.className = 'spark';
+    spark.style.left = caretEl.style.left || '0px';
+    spark.style.top = caretEl.style.top || '0px';
+    typingStageEl.appendChild(spark);
+    setTimeout(() => spark.remove(), 430);
+  }
+
+  function buildWordSpeedChartSvg(wordSpeeds) {
+    if (!wordSpeeds.length) return '';
+    const w = 680;
+    const h = 150;
+    const padX = 16;
+    const padY = 18;
+    const maxWpm = Math.max(40, ...wordSpeeds.map((d) => d.wpm));
+    const stepX = wordSpeeds.length > 1 ? (w - padX * 2) / (wordSpeeds.length - 1) : 0;
+
+    const points = wordSpeeds.map((d, i) => {
+      const x = padX + i * stepX;
+      const y = h - padY - ((d.wpm / maxWpm) * (h - padY * 2));
+      return { x, y, wpm: d.wpm, word: d.word };
+    });
+
+    const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L${points[points.length - 1].x.toFixed(1)},${h - padY} L${points[0].x.toFixed(1)},${h - padY} Z`;
+
+    const dots = points.map((p) =>
+      `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="var(--accent)"><title>${p.word}: ${p.wpm} WPM</title></circle>`
+    ).join('');
+
+    return `
+      <div class="word-chart-wrap">
+        <svg class="word-chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="neonArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.0" />
+            </linearGradient>
+          </defs>
+          <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="var(--border)" stroke-width="1" />
+          <path d="${areaPath}" fill="url(#neonArea)" />
+          <path d="${linePath}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" />
+          ${dots}
+        </svg>
+      </div>
+    `;
+  }
+
   function finishTest() {
     if (state.finished) return;
     state.finished = true;
@@ -584,6 +810,16 @@
     const correctChars = state.typed.filter((entry, idx) => entry === state.charNodes[idx].expected).length;
     const wpm = calculateWpm(correctChars, state.startTime, state.endTime);
     const accuracy = calculateAccuracy(state.correctKeystrokes, state.totalKeystrokes);
+
+    const previousBest = loadAttempts().reduce((max, a) => Math.max(max, a.wpm || 0), 0);
+    const isNewPb = wpm > 0 && wpm > previousBest;
+
+    const wordSpeeds = state.wordTimings.map((wt, idx) => {
+      const word = state.words[idx] || '';
+      const mins = wt && wt.start && wt.end ? (wt.end - wt.start) / 60000 : 0;
+      const wordWpm = mins > 0 ? Math.round((word.length / 5) / mins) : 0;
+      return { word, wpm: wordWpm };
+    });
 
     const attempt = {
       date: new Date().toISOString(),
@@ -594,11 +830,11 @@
     };
 
     saveAttempt(attempt);
-    renderResults(attempt);
+    renderResults(attempt, isNewPb, wordSpeeds);
     renderHistory();
   }
 
-  function renderResults(attempt) {
+  function renderResults(attempt, isNewPb = false, wordSpeeds = []) {
     const topErrors = getTopErrors(attempt.errorsByChar, 5);
     const errorsHtml = topErrors.length > 0
       ? `<div class="error-chips">${topErrors.map(([ch, count]) =>
@@ -606,7 +842,13 @@
         ).join('')}</div>`
       : '<p class="empty-state">No mistyped letters in this run.</p>';
 
+    const pbHtml = isNewPb ? '<div class="pb-banner">★ New Personal Best!</div>' : '';
+    const chartHtml = wordSpeeds.length > 0
+      ? `<h2 class="section-title">Speed Per Word (WPM)</h2>${buildWordSpeedChartSvg(wordSpeeds)}`
+      : '';
+
     resultsEl.innerHTML = `
+      ${pbHtml}
       <div class="results-grid">
         <div class="stat-box">
           <div class="stat-label">Net WPM</div>
@@ -621,6 +863,7 @@
           <div class="stat-value">${attempt.longestStreak}</div>
         </div>
       </div>
+      ${chartHtml}
       <h2 class="section-title">Most Mistyped Letters</h2>
       ${errorsHtml}
     `;
@@ -730,12 +973,22 @@
 
     if (e.key.length !== 1) return;
 
+    const now = performance.now();
     if (state.startTime === null) {
-      state.startTime = performance.now();
+      state.startTime = now;
     }
 
     const currentNode = state.charNodes[state.cursor];
     if (!currentNode) return;
+
+    const wIdx = state.wordBoundaries.findIndex((b) => state.cursor >= b.start && state.cursor < b.end);
+    if (wIdx !== -1) {
+      if (!state.wordTimings[wIdx]) {
+        state.wordTimings[wIdx] = { start: now, end: now };
+      } else {
+        state.wordTimings[wIdx].end = now;
+      }
+    }
 
     state.totalKeystrokes += 1;
     const isCorrect = e.key === currentNode.expected;
@@ -744,12 +997,14 @@
       state.correctKeystrokes += 1;
       currentNode.el.classList.add('correct');
       currentNode.el.classList.remove('incorrect');
+      spawnSpark();
     } else {
       currentNode.el.classList.add('incorrect');
       currentNode.el.classList.remove('correct');
       recordError(currentNode.expected, state.cursor);
     }
 
+    pulseStage(isCorrect);
     updateStreak(isCorrect);
     state.typed.push(e.key);
     state.cursor += 1;
@@ -773,6 +1028,8 @@
     state.longestStreak = 0;
     state.errorsByChar = {};
     state.everErroredAt = new Set();
+    state.wordTimings = [];
+    state.currentWordIdx = 0;
 
     resultsEl.classList.add('hidden');
     resultsEl.innerHTML = '';
