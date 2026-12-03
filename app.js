@@ -138,16 +138,19 @@
     }
 
     .header {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "title profile"
+        "controls controls";
       align-items: center;
-      justify-content: space-between;
       gap: 1rem;
-      flex-wrap: wrap;
       padding-bottom: 1.25rem;
       border-bottom: 1px solid var(--border);
     }
 
     .title {
+      grid-area: title;
       margin: 0;
       font-size: clamp(1.1rem, 2.5vw, 1.45rem);
       font-weight: 700;
@@ -162,10 +165,36 @@
     }
 
     .controls {
+      grid-area: controls;
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 0.55rem;
+      flex-wrap: nowrap;
+      gap: 0.45rem;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .profile-btn {
+      grid-area: profile;
+      justify-self: end;
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+    }
+
+    .controls .theme-select {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 0.5rem 0.45rem;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+    }
+
+    .controls > .btn {
+      flex: 0 0 auto;
+      padding: 0.5rem 0.62rem;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
     }
 
     .hint {
@@ -1266,6 +1295,28 @@
       display: none !important;
     }
 
+    @media (max-width: 720px) {
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+
+      .controls .hint {
+        justify-content: center;
+      }
+
+      .controls .theme-select,
+      .controls > .btn {
+        width: 100%;
+        min-width: 0;
+        padding: 0.45rem 0.3rem;
+        text-align: center;
+        font-size: 0.62rem;
+        letter-spacing: 0.04em;
+      }
+    }
+
     @media (max-width: 520px) {
       .container {
         padding: 1.25rem 0.9rem 2.5rem;
@@ -1312,6 +1363,7 @@
     bigramIntervals: {},
     ghostTimer: null,
     ghostCursor: 0,
+    ghostDeltas: [],
     audioCtx: null,
     settings: {
       lightMode: false,
@@ -1491,9 +1543,8 @@
 
     const profileBtn = document.createElement('button');
     profileBtn.type = 'button';
-    profileBtn.className = 'btn';
+    profileBtn.className = 'btn profile-btn';
     profileBtn.id = 'profile-btn';
-    profileBtn.style.padding = '0.5rem';
     profileBtn.setAttribute('aria-label', 'User profile');
     const curUser = getCurrentUser();
     profileBtn.setAttribute('data-tip', curUser ? `User: ${curUser}` : 'Guest Profile');
@@ -1503,8 +1554,8 @@
       openProfileModal();
     });
 
-    controls.append(hint, timeSelect, modeSelect, themeSelect, guideLink, settingsBtn, restartBtn, lightDarkBtn, profileBtn);
-    header.append(title, controls);
+    controls.append(hint, timeSelect, modeSelect, themeSelect, guideLink, settingsBtn, restartBtn, lightDarkBtn);
+    header.append(title, profileBtn, controls);
 
     settingsEl = document.createElement('section');
     settingsEl.className = 'glass-card settings-panel hidden';
@@ -1987,7 +2038,7 @@
   }
 
   function stopGhostReplay() {
-    if (state.ghostTimer) {
+    if (state.ghostTimer !== null) {
       clearTimeout(state.ghostTimer);
       state.ghostTimer = null;
     }
@@ -1996,32 +2047,52 @@
 
   function startGhostReplay() {
     stopGhostReplay();
-    let deltas = [];
     try {
       const raw = localStorage.getItem(getUserKey(PB_GHOST_KEY));
-      deltas = raw ? JSON.parse(raw) : [];
+      state.ghostDeltas = raw ? JSON.parse(raw) : [];
     } catch {
-      deltas = [];
+      state.ghostDeltas = [];
     }
-    if (!Array.isArray(deltas) || deltas.length === 0) return;
+    if (!Array.isArray(state.ghostDeltas) || state.ghostDeltas.length === 0) {
+      state.ghostDeltas = [];
+      return;
+    }
     state.ghostCursor = 0;
     ghostCaretEl.classList.remove('hidden');
+    stepGhostReplay();
+  }
 
-    const step = () => {
-      if (state.finished || state.paused || state.ghostCursor >= state.charNodes.length || state.ghostCursor >= deltas.length) {
-        return;
-      }
-      const node = state.charNodes[state.ghostCursor];
-      if (node && node.el) {
-        ghostCaretEl.style.left = `${node.el.offsetLeft + typingStageEl.clientLeft}px`;
-        ghostCaretEl.style.top = `${node.el.offsetTop + typingStageEl.clientTop}px`;
-        ghostCaretEl.style.height = `${node.el.offsetHeight || 24}px`;
-      }
-      const delay = Math.max(25, Math.min(800, deltas[state.ghostCursor] || 120));
-      state.ghostCursor += 1;
-      state.ghostTimer = setTimeout(step, delay);
-    };
-    step();
+  function stepGhostReplay() {
+    if (state.finished || state.paused) return;
+    if (state.ghostCursor >= state.charNodes.length || state.ghostCursor >= state.ghostDeltas.length) {
+      stopGhostReplay();
+      return;
+    }
+
+    const node = state.charNodes[state.ghostCursor];
+    if (node && node.el) {
+      const stageRect = typingStageEl.getBoundingClientRect();
+      const charRect = node.el.getBoundingClientRect();
+      ghostCaretEl.style.left = `${charRect.left - stageRect.left - typingStageEl.clientLeft}px`;
+      ghostCaretEl.style.top = `${charRect.top - stageRect.top - typingStageEl.clientTop}px`;
+      ghostCaretEl.style.height = `${charRect.height || 24}px`;
+    }
+
+    const nextCursor = state.ghostCursor + 1;
+    const delay = Math.max(25, Math.min(800, state.ghostDeltas[nextCursor] || 120));
+    state.ghostTimer = setTimeout(() => {
+      state.ghostTimer = null;
+      state.ghostCursor = nextCursor;
+      stepGhostReplay();
+    }, delay);
+  }
+
+  function resumeGhostReplay() {
+    if (state.ghostDeltas.length === 0 || state.ghostCursor >= state.charNodes.length) {
+      return;
+    }
+    ghostCaretEl.classList.remove('hidden');
+    stepGhostReplay();
   }
 
   function setFocusLocked(locked) {
@@ -2044,6 +2115,7 @@
   function resumeTest() {
     if (!state.paused) return;
     state.paused = false;
+    resumeGhostReplay();
     if (typingStageEl) typingStageEl.classList.remove('is-paused');
     if (pauseOverlayEl) pauseOverlayEl.classList.add('hidden');
     if (state.timeMode !== 'words' && !state.finished && state.remainingSeconds > 0) {
@@ -2937,6 +3009,8 @@
     state.keyIntervals = {};
     state.bigramIntervals = {};
     stopGhostReplay();
+    state.ghostDeltas = [];
+    state.ghostCursor = 0;
     setFocusLocked(false);
     if (typingStageEl) typingStageEl.classList.remove('is-paused');
     if (pauseOverlayEl) pauseOverlayEl.classList.add('hidden');
