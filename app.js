@@ -34,6 +34,7 @@
 
   const STORAGE_KEY = 'typingCoachAttempts';
   const THEME_STORAGE_KEY = 'typingCoachTheme';
+  const SETTINGS_STORAGE_KEY = 'neoTypeSettings';
   const PASSAGE_WORD_COUNT = 25;
 
   const THEMES = {
@@ -300,6 +301,77 @@
       text-shadow: 0 0 10px rgba(var(--glow-rgb), 0.4);
     }
 
+    .live-wpm-display {
+      position: absolute;
+      top: 0.75rem;
+      right: 1rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--dim);
+      letter-spacing: 0.1em;
+    }
+
+    .settings-panel {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      padding: 1.25rem 1.75rem;
+    }
+
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .setting-item label {
+      font-size: 0.68rem;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+    }
+
+    .passage.view-scroll {
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .passage.view-scroll .word {
+      display: inline-block;
+    }
+
+    .passage.view-fade .word {
+      transition: opacity 220ms ease, filter 220ms ease;
+    }
+
+    .passage.view-fade .word.fade-done {
+      opacity: 0.22;
+    }
+
+    .passage.view-fade .word.fade-active {
+      opacity: 1;
+    }
+
+    .passage.view-fade .word.fade-near {
+      opacity: 0.68;
+    }
+
+    .passage.view-fade .word.fade-far {
+      opacity: 0.18;
+      filter: blur(0.6px);
+    }
+
+    .caret.style-block {
+      width: 0.6em;
+      opacity: 0.35;
+    }
+
+    .caret.style-underline {
+      width: 0.6em;
+      height: 3px !important;
+      transform: translateY(1.35em);
+    }
+
     .passage {
       position: relative;
       width: 100%;
@@ -504,13 +576,22 @@
     typingMode: 'normal',
     timerInterval: null,
     remainingSeconds: 0,
-    chartInstance: null
+    chartInstance: null,
+    settings: {
+      view: 'standard',
+      caretStyle: 'line',
+      fontSize: 'medium',
+      showLiveWpm: true,
+      sparks: true
+    }
   };
 
   let passageEl;
   let caretEl;
   let typingStageEl;
   let timerEl;
+  let liveWpmEl;
+  let settingsEl;
   let resultsEl;
   let historyEl;
 
@@ -535,7 +616,7 @@
 
     const title = document.createElement('h1');
     title.className = 'title';
-    title.innerHTML = 'Typing Coach <span>// Error Analytics</span>';
+    title.innerHTML = 'NeoType <span>// Error Analytics</span>';
 
     const controls = document.createElement('div');
     controls.className = 'controls';
@@ -611,8 +692,27 @@
       resetTest();
     });
 
-    controls.append(hint, timeSelect, modeSelect, themeSelect, restartBtn);
+    const guideLink = document.createElement('a');
+    guideLink.href = 'guide.html';
+    guideLink.className = 'btn';
+    guideLink.style.textDecoration = 'none';
+    guideLink.textContent = 'Guidebook';
+
+    const settingsBtn = document.createElement('button');
+    settingsBtn.type = 'button';
+    settingsBtn.className = 'btn';
+    settingsBtn.textContent = 'Settings';
+    settingsBtn.addEventListener('click', () => {
+      settingsEl.classList.toggle('hidden');
+      settingsBtn.blur();
+    });
+
+    controls.append(hint, timeSelect, modeSelect, themeSelect, guideLink, settingsBtn, restartBtn);
     header.append(title, controls);
+
+    settingsEl = document.createElement('section');
+    settingsEl.className = 'glass-card settings-panel hidden';
+    buildSettingsPanel();
 
     typingStageEl = document.createElement('section');
     typingStageEl.className = 'glass-card typing-stage';
@@ -620,13 +720,16 @@
     timerEl = document.createElement('div');
     timerEl.className = 'timer-display hidden';
 
+    liveWpmEl = document.createElement('div');
+    liveWpmEl.className = 'live-wpm-display hidden';
+
     passageEl = document.createElement('div');
     passageEl.className = 'passage';
 
     caretEl = document.createElement('div');
     caretEl.className = 'caret';
 
-    typingStageEl.append(timerEl, passageEl, caretEl);
+    typingStageEl.append(timerEl, liveWpmEl, passageEl, caretEl);
 
     resultsEl = document.createElement('section');
     resultsEl.className = 'glass-card hidden';
@@ -634,8 +737,119 @@
     historyEl = document.createElement('section');
     historyEl.className = 'glass-card';
 
-    container.append(header, typingStageEl, resultsEl, historyEl);
+    container.append(header, settingsEl, typingStageEl, resultsEl, historyEl);
     app.appendChild(container);
+  }
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        Object.assign(state.settings, JSON.parse(raw));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(state.settings));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function applySettings() {
+    if (!passageEl || !caretEl) return;
+    passageEl.classList.remove('view-scroll', 'view-fade');
+    if (state.settings.view === 'scroll') passageEl.classList.add('view-scroll');
+    if (state.settings.view === 'fade') passageEl.classList.add('view-fade');
+
+    const sizes = { small: '1.15rem', medium: '1.5rem', large: '1.95rem' };
+    passageEl.style.fontSize = sizes[state.settings.fontSize] || sizes.medium;
+
+    caretEl.classList.remove('style-block', 'style-underline');
+    if (state.settings.caretStyle === 'block') caretEl.classList.add('style-block');
+    if (state.settings.caretStyle === 'underline') caretEl.classList.add('style-underline');
+
+    if (liveWpmEl) {
+      liveWpmEl.classList.toggle('hidden', !state.settings.showLiveWpm);
+    }
+
+    updateWordViewClasses();
+    updateCaretPosition();
+  }
+
+  function buildSettingsPanel() {
+    loadSettings();
+    const makeSelect = (labelText, key, options) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'setting-item';
+      const lbl = document.createElement('label');
+      lbl.textContent = labelText;
+      const sel = document.createElement('select');
+      sel.className = 'theme-select';
+      options.forEach(([val, text]) => {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = text;
+        sel.appendChild(opt);
+      });
+      sel.value = String(state.settings[key]);
+      sel.addEventListener('change', (e) => {
+        const v = e.target.value;
+        state.settings[key] = v === 'true' ? true : v === 'false' ? false : v;
+        saveSettings();
+        applySettings();
+        sel.blur();
+      });
+      wrap.append(lbl, sel);
+      return wrap;
+    };
+
+    settingsEl.append(
+      makeSelect('Typing View', 'view', [
+        ['standard', 'Standard'],
+        ['scroll', 'Caret Scroll'],
+        ['fade', 'Fade Focus']
+      ]),
+      makeSelect('Caret Style', 'caretStyle', [
+        ['line', 'Line'],
+        ['block', 'Block'],
+        ['underline', 'Underline']
+      ]),
+      makeSelect('Font Size', 'fontSize', [
+        ['small', 'Small'],
+        ['medium', 'Medium'],
+        ['large', 'Large']
+      ]),
+      makeSelect('Live WPM', 'showLiveWpm', [
+        ['true', 'On'],
+        ['false', 'Off']
+      ]),
+      makeSelect('Typing Sparks', 'sparks', [
+        ['true', 'On'],
+        ['false', 'Off']
+      ])
+    );
+  }
+
+  function updateWordViewClasses() {
+    if (!passageEl) return;
+    const wordEls = passageEl.querySelectorAll('.word');
+    const activeIdx = state.wordBoundaries.findIndex((b) => state.cursor >= b.start && state.cursor < b.end);
+    const curIdx = activeIdx === -1 ? wordEls.length - 1 : activeIdx;
+
+    wordEls.forEach((el, idx) => {
+      el.classList.remove('fade-done', 'fade-active', 'fade-near', 'fade-far');
+      if (state.settings.view !== 'fade') return;
+      const diff = idx - curIdx;
+      if (diff < 0) el.classList.add('fade-done');
+      else if (diff === 0) el.classList.add('fade-active');
+      else if (diff <= 2) el.classList.add('fade-near');
+      else el.classList.add('fade-far');
+    });
   }
 
   function generatePassage() {
@@ -708,6 +922,11 @@
     const targetIdx = Math.min(state.cursor, state.charNodes.length - 1);
     const node = state.charNodes[targetIdx];
     if (!node) return;
+
+    if (state.settings.view === 'scroll') {
+      const offsetInPassage = node.el.offsetLeft - passageEl.clientWidth * 0.35;
+      passageEl.scrollLeft = Math.max(0, offsetInPassage);
+    }
 
     const stageRect = typingStageEl.getBoundingClientRect();
     const charRect = node.el.getBoundingClientRect();
@@ -814,6 +1033,18 @@
     } catch {
       // Ignore storage errors
     }
+
+    if (state.chartInstance) {
+      const ds = state.chartInstance.data.datasets[0];
+      const ctx = state.chartInstance.ctx;
+      const grad = ctx.createLinearGradient(0, 0, 0, 180);
+      grad.addColorStop(0, `rgba(${theme.rgb}, 0.35)`);
+      grad.addColorStop(1, `rgba(${theme.rgb}, 0.0)`);
+      ds.borderColor = theme.accent;
+      ds.pointBackgroundColor = theme.accent;
+      ds.backgroundColor = grad;
+      state.chartInstance.update();
+    }
   }
 
   function pulseStage(isCorrect) {
@@ -828,7 +1059,7 @@
   }
 
   function spawnSpark() {
-    if (!caretEl || !typingStageEl) return;
+    if (!state.settings.sparks || !caretEl || !typingStageEl) return;
     const spark = document.createElement('span');
     spark.className = 'spark';
     spark.style.left = caretEl.style.left || '0px';
@@ -1156,7 +1387,14 @@
     updateStreak(isCorrect);
     state.typed.push(e.key);
     state.cursor += 1;
+    updateWordViewClasses();
     updateCaretPosition();
+
+    if (state.settings.showLiveWpm && liveWpmEl && state.startTime) {
+      const mins = (performance.now() - state.startTime) / 60000;
+      const liveWpm = mins > 0 ? Math.round((state.correctKeystrokes / 5) / mins) : 0;
+      liveWpmEl.textContent = `${liveWpm} WPM`;
+    }
 
     if (state.cursor >= state.charNodes.length) {
       finishTest();
@@ -1195,9 +1433,13 @@
       timerEl.classList.add('hidden');
     }
 
+    if (liveWpmEl) {
+      liveWpmEl.textContent = '0 WPM';
+    }
     resultsEl.classList.add('hidden');
     resultsEl.innerHTML = '';
     renderPassage();
+    applySettings();
   }
 
   function init() {
