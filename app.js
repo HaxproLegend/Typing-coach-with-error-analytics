@@ -492,14 +492,14 @@
     const node = state.charNodes[targetIdx];
     if (!node) return;
 
-    const passageRect = passageEl.getBoundingClientRect();
+    const stageRect = typingStageEl.getBoundingClientRect();
     const charRect = node.el.getBoundingClientRect();
 
-    let left = charRect.left - passageRect.left;
+    let left = charRect.left - stageRect.left;
     if (state.cursor >= state.charNodes.length) {
-      left = charRect.right - passageRect.left;
+      left = charRect.right - stageRect.left;
     }
-    const top = charRect.top - passageRect.top;
+    const top = charRect.top - stageRect.top;
     const height = charRect.height || 24;
 
     caretEl.style.left = `${left}px`;
