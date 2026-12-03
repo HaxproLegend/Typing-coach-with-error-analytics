@@ -24,6 +24,14 @@
     'art', 'war', 'party', 'result', 'change', 'morning', 'reason', 'girl', 'guy', 'moment'
   ];
 
+  const CODE_WORDS = [
+    'const', 'let', 'return', 'async', 'await', 'function', 'import', 'export',
+    'if', 'else', 'for', 'while', 'switch', 'case', 'break', 'true', 'false',
+    'null', 'undefined', 'class', 'extends', 'new', 'this', 'try', 'catch',
+    'throw', '=>', '===', '!==', '&&', '||', '[]', '{}', '()', 'console.log()',
+    'map()', 'filter()', 'reduce()', 'Promise', 'JSON.parse()', 'fetch()'
+  ];
+
   const STORAGE_KEY = 'typingCoachAttempts';
   const THEME_STORAGE_KEY = 'typingCoachTheme';
   const PASSAGE_WORD_COUNT = 25;
@@ -277,13 +285,19 @@
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 2px;
+      height: 210px;
+      position: relative;
     }
 
-    .word-chart-svg {
-      width: 100%;
-      height: 150px;
-      display: block;
-      overflow: visible;
+    .timer-display {
+      position: absolute;
+      top: 0.75rem;
+      left: 1rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.12em;
+      text-shadow: 0 0 10px rgba(var(--glow-rgb), 0.4);
     }
 
     .passage {
@@ -485,12 +499,18 @@
     errorsByChar: {},
     everErroredAt: new Set(),
     wordTimings: [],
-    currentWordIdx: 0
+    currentWordIdx: 0,
+    timeMode: 'words',
+    typingMode: 'normal',
+    timerInterval: null,
+    remainingSeconds: 0,
+    chartInstance: null
   };
 
   let passageEl;
   let caretEl;
   let typingStageEl;
+  let timerEl;
   let resultsEl;
   let historyEl;
 
@@ -524,6 +544,47 @@
     hint.className = 'hint';
     hint.innerHTML = '<kbd>Tab</kbd> to restart';
 
+    const timeSelect = document.createElement('select');
+    timeSelect.className = 'theme-select';
+    timeSelect.setAttribute('aria-label', 'Select time mode');
+    [
+      ['words', '25 Words'],
+      ['5', '5s'],
+      ['10', '10s'],
+      ['30', '30s'],
+      ['60', '1 min']
+    ].forEach(([val, label]) => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      timeSelect.appendChild(opt);
+    });
+    timeSelect.addEventListener('change', (e) => {
+      state.timeMode = e.target.value;
+      timeSelect.blur();
+      resetTest();
+    });
+
+    const modeSelect = document.createElement('select');
+    modeSelect.className = 'theme-select';
+    modeSelect.setAttribute('aria-label', 'Select typing mode');
+    [
+      ['normal', 'Normal'],
+      ['punctuation', 'Punctuation'],
+      ['numbers', 'Numbers'],
+      ['code', 'Code']
+    ].forEach(([val, label]) => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      modeSelect.appendChild(opt);
+    });
+    modeSelect.addEventListener('change', (e) => {
+      state.typingMode = e.target.value;
+      modeSelect.blur();
+      resetTest();
+    });
+
     const themeSelect = document.createElement('select');
     themeSelect.className = 'theme-select';
     themeSelect.setAttribute('aria-label', 'Select neon theme');
@@ -550,11 +611,14 @@
       resetTest();
     });
 
-    controls.append(hint, themeSelect, restartBtn);
+    controls.append(hint, timeSelect, modeSelect, themeSelect, restartBtn);
     header.append(title, controls);
 
     typingStageEl = document.createElement('section');
     typingStageEl.className = 'glass-card typing-stage';
+
+    timerEl = document.createElement('div');
+    timerEl.className = 'timer-display hidden';
 
     passageEl = document.createElement('div');
     passageEl.className = 'passage';
@@ -562,7 +626,7 @@
     caretEl = document.createElement('div');
     caretEl.className = 'caret';
 
-    typingStageEl.append(passageEl, caretEl);
+    typingStageEl.append(timerEl, passageEl, caretEl);
 
     resultsEl = document.createElement('section');
     resultsEl.className = 'glass-card hidden';
@@ -575,10 +639,21 @@
   }
 
   function generatePassage() {
+    const count = state.timeMode === 'words' ? PASSAGE_WORD_COUNT : 45;
+    const punct = ['.', ',', '!', '?', ';', ':'];
     const selected = [];
-    for (let i = 0; i < PASSAGE_WORD_COUNT; i++) {
-      const idx = Math.floor(Math.random() * WORDS.length);
-      selected.push(WORDS[idx]);
+    for (let i = 0; i < count; i++) {
+      if (state.typingMode === 'code') {
+        selected.push(CODE_WORDS[Math.floor(Math.random() * CODE_WORDS.length)]);
+      } else if (state.typingMode === 'numbers' && Math.random() < 0.35) {
+        selected.push(String(Math.floor(10 + Math.random() * 9990)));
+      } else {
+        let word = WORDS[Math.floor(Math.random() * WORDS.length)];
+        if (state.typingMode === 'punctuation' && Math.random() < 0.3) {
+          word += punct[Math.floor(Math.random() * punct.length)];
+        }
+        selected.push(word);
+      }
     }
     return selected;
   }
@@ -802,10 +877,66 @@
     `;
   }
 
+  function renderWordSpeedChart(wordSpeeds) {
+    const canvas = document.getElementById('word-speed-chart');
+    if (!canvas || typeof window.Chart === 'undefined') return;
+    if (state.chartInstance) {
+      state.chartInstance.destroy();
+      state.chartInstance = null;
+    }
+
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e8ff00';
+    const glowRgb = getComputedStyle(document.documentElement).getPropertyValue('--glow-rgb').trim() || '232, 255, 0';
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 180);
+    grad.addColorStop(0, `rgba(${glowRgb}, 0.35)`);
+    grad.addColorStop(1, `rgba(${glowRgb}, 0.0)`);
+
+    state.chartInstance = new window.Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: wordSpeeds.map((d, i) => `${i + 1}: ${d.word}`),
+        datasets: [{
+          label: 'Word WPM',
+          data: wordSpeeds.map((d) => d.wpm),
+          borderColor: accent,
+          backgroundColor: grad,
+          borderWidth: 2,
+          pointRadius: 3,
+          pointBackgroundColor: accent,
+          fill: true,
+          tension: 0.35
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#666666', maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+            grid: { color: 'rgba(255,255,255,0.04)' }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: '#666666' },
+            grid: { color: 'rgba(255,255,255,0.05)' }
+          }
+        }
+      }
+    });
+  }
+
   function finishTest() {
     if (state.finished) return;
     state.finished = true;
     state.endTime = performance.now();
+    if (state.timerInterval) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
 
     const correctChars = state.typed.filter((entry, idx) => entry === state.charNodes[idx].expected).length;
     const wpm = calculateWpm(correctChars, state.startTime, state.endTime);
@@ -814,12 +945,14 @@
     const previousBest = loadAttempts().reduce((max, a) => Math.max(max, a.wpm || 0), 0);
     const isNewPb = wpm > 0 && wpm > previousBest;
 
-    const wordSpeeds = state.wordTimings.map((wt, idx) => {
-      const word = state.words[idx] || '';
-      const mins = wt && wt.start && wt.end ? (wt.end - wt.start) / 60000 : 0;
-      const wordWpm = mins > 0 ? Math.round((word.length / 5) / mins) : 0;
-      return { word, wpm: wordWpm };
-    });
+    const wordSpeeds = state.wordTimings
+      .map((wt, idx) => {
+        const word = state.words[idx] || '';
+        const mins = wt && wt.start && wt.end ? (wt.end - wt.start) / 60000 : 0;
+        const wordWpm = mins > 0 ? Math.round((word.length / 5) / mins) : 0;
+        return { word, wpm: wordWpm };
+      })
+      .filter((d) => d.wpm > 0);
 
     const attempt = {
       date: new Date().toISOString(),
@@ -844,7 +977,7 @@
 
     const pbHtml = isNewPb ? '<div class="pb-banner">★ New Personal Best!</div>' : '';
     const chartHtml = wordSpeeds.length > 0
-      ? `<h2 class="section-title">Speed Per Word (WPM)</h2>${buildWordSpeedChartSvg(wordSpeeds)}`
+      ? '<h2 class="section-title">Speed Per Word (WPM)</h2><div class="word-chart-wrap"><canvas id="word-speed-chart"></canvas></div>'
       : '';
 
     resultsEl.innerHTML = `
@@ -868,6 +1001,9 @@
       ${errorsHtml}
     `;
     resultsEl.classList.remove('hidden');
+    if (wordSpeeds.length > 0) {
+      renderWordSpeedChart(wordSpeeds);
+    }
   }
 
   function renderHistory() {
@@ -976,6 +1112,18 @@
     const now = performance.now();
     if (state.startTime === null) {
       state.startTime = now;
+      if (state.timeMode !== 'words') {
+        state.remainingSeconds = Number(state.timeMode);
+        timerEl.textContent = `${state.remainingSeconds}s`;
+        timerEl.classList.remove('hidden');
+        state.timerInterval = setInterval(() => {
+          state.remainingSeconds -= 1;
+          timerEl.textContent = `${Math.max(0, state.remainingSeconds)}s`;
+          if (state.remainingSeconds <= 0) {
+            finishTest();
+          }
+        }, 1000);
+      }
     }
 
     const currentNode = state.charNodes[state.cursor];
@@ -1016,6 +1164,14 @@
   }
 
   function resetTest() {
+    if (state.timerInterval) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
+    if (state.chartInstance) {
+      state.chartInstance.destroy();
+      state.chartInstance = null;
+    }
     state.words = generatePassage();
     state.cursor = 0;
     state.typed = [];
@@ -1030,6 +1186,14 @@
     state.everErroredAt = new Set();
     state.wordTimings = [];
     state.currentWordIdx = 0;
+
+    if (state.timeMode !== 'words') {
+      state.remainingSeconds = Number(state.timeMode);
+      timerEl.textContent = `${state.remainingSeconds}s`;
+      timerEl.classList.remove('hidden');
+    } else {
+      timerEl.classList.add('hidden');
+    }
 
     resultsEl.classList.add('hidden');
     resultsEl.innerHTML = '';
