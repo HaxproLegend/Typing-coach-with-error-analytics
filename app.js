@@ -153,6 +153,11 @@
     }
 
     .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      white-space: nowrap;
       background: var(--surface);
       color: var(--accent);
       border: 1px solid var(--accent);
@@ -818,7 +823,6 @@
     remainingSeconds: 0,
     chartInstance: null,
     settings: {
-      visualStyle: 'brutalist',
       lightMode: false,
       view: 'standard',
       caretStyle: 'line',
@@ -847,33 +851,15 @@
     document.head.appendChild(style);
   }
 
+  const SUN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  const MOON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
   function buildAppShell() {
     const app = document.getElementById('app');
 
     const grain = document.createElement('div');
     grain.className = 'grain-overlay';
     document.body.appendChild(grain);
-
-    const bubblesWrap = document.createElement('div');
-    bubblesWrap.className = 'aero-bubbles';
-    [
-      { left: '8%', size: 68, dur: 14, delay: 0 },
-      { left: '22%', size: 42, dur: 11, delay: 2 },
-      { left: '38%', size: 96, dur: 18, delay: 4 },
-      { left: '56%', size: 54, dur: 13, delay: 1 },
-      { left: '72%', size: 84, dur: 16, delay: 3 },
-      { left: '88%', size: 48, dur: 12, delay: 5 }
-    ].forEach((b) => {
-      const el = document.createElement('div');
-      el.className = 'aero-bubble';
-      el.style.left = b.left;
-      el.style.width = `${b.size}px`;
-      el.style.height = `${b.size}px`;
-      el.style.animationDuration = `${b.dur}s`;
-      el.style.animationDelay = `${b.delay}s`;
-      bubblesWrap.appendChild(el);
-    });
-    document.body.appendChild(bubblesWrap);
 
     const container = document.createElement('div');
     container.className = 'container';
@@ -978,17 +964,12 @@
     lightDarkBtn.type = 'button';
     lightDarkBtn.className = 'btn';
     lightDarkBtn.id = 'light-dark-btn';
-    lightDarkBtn.textContent = state.settings.lightMode ? '🌙 Dark' : '☀️ Light';
+    lightDarkBtn.innerHTML = state.settings.lightMode ? `${MOON_SVG}<span>Dark</span>` : `${SUN_SVG}<span>Light</span>`;
     lightDarkBtn.addEventListener('click', () => {
       state.settings.lightMode = !state.settings.lightMode;
-      if (state.settings.visualStyle === 'aero' && !state.settings.lightMode) {
-        state.settings.visualStyle = 'night-glass';
-      } else if (state.settings.visualStyle === 'night-glass' && state.settings.lightMode) {
-        state.settings.visualStyle = 'aero';
-      }
       saveSettings();
       applySettings();
-      lightDarkBtn.textContent = state.settings.lightMode ? '🌙 Dark' : '☀️ Light';
+      lightDarkBtn.innerHTML = state.settings.lightMode ? `${MOON_SVG}<span>Dark</span>` : `${SUN_SVG}<span>Light</span>`;
       lightDarkBtn.blur();
     });
 
@@ -1061,10 +1042,8 @@
   function applySettings() {
     if (!passageEl || !caretEl) return;
     document.body.classList.toggle('light-mode', Boolean(state.settings.lightMode));
-    document.body.classList.toggle('frutiger-aero', state.settings.visualStyle === 'aero');
-    document.body.classList.toggle('night-glass', state.settings.visualStyle === 'night-glass');
     const ldBtn = document.getElementById('light-dark-btn');
-    if (ldBtn) ldBtn.textContent = state.settings.lightMode ? '🌙 Dark' : '☀️ Light';
+    if (ldBtn) ldBtn.innerHTML = state.settings.lightMode ? `${MOON_SVG}<span>Dark</span>` : `${SUN_SVG}<span>Light</span>`;
 
     passageEl.classList.remove('view-scroll', 'view-fade', 'view-tape');
     if (state.settings.view === 'scroll') passageEl.classList.add('view-scroll');
@@ -1114,11 +1093,6 @@
     };
 
     settingsEl.append(
-      makeSelect('Visual Style', 'visualStyle', [
-        ['brutalist', 'Brutalist Neon'],
-        ['aero', 'Liquid Glass (Aero)'],
-        ['night-glass', 'Night Glass (Cyberpunk)']
-      ]),
       makeSelect('Typing View', 'view', [
         ['standard', 'Standard'],
         ['scroll', 'Caret Scroll'],
