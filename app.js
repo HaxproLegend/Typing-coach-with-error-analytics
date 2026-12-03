@@ -35,14 +35,18 @@
   const STORAGE_KEY = 'typingCoachAttempts';
   const THEME_STORAGE_KEY = 'typingCoachTheme';
   const SETTINGS_STORAGE_KEY = 'neoTypeSettings';
+  const USER_STORAGE_KEY = 'neoTypeUser';
+  const WEAK_WORDS_KEY = 'neoTypeWeakWords';
+  const PB_GHOST_KEY = 'neoTypePbGhost';
+  const DAILY_STREAK_KEY = 'neoTypeDailyStreak';
   const PASSAGE_WORD_COUNT = 25;
 
   const THEMES = {
-    acid: { name: 'Acid Yellow', accent: '#e8ff00', error: '#ff4d00', rgb: '232, 255, 0' },
-    mint: { name: 'Cyber Mint', accent: '#00ffa3', error: '#ff2e63', rgb: '0, 255, 163' },
-    cyan: { name: 'Electric Cyan', accent: '#00e5ff', error: '#ff3b6b', rgb: '0, 229, 255' },
-    magenta: { name: 'Hot Magenta', accent: '#ff2a85', error: '#ff9e00', rgb: '255, 42, 133' },
-    violet: { name: 'Solar Violet', accent: '#b829ff', error: '#ff4d00', rgb: '184, 41, 255' }
+    acid: { name: 'Acid Yellow', accent: '#e8ff00', lightAccent: '#5a6300', error: '#ff4d00', rgb: '232, 255, 0' },
+    mint: { name: 'Cyber Mint', accent: '#00ffa3', lightAccent: '#006b44', error: '#ff2e63', rgb: '0, 255, 163' },
+    cyan: { name: 'Electric Cyan', accent: '#00e5ff', lightAccent: '#006270', error: '#ff3b6b', rgb: '0, 229, 255' },
+    magenta: { name: 'Hot Magenta', accent: '#ff2a85', lightAccent: '#9e0047', error: '#ff9e00', rgb: '255, 42, 133' },
+    violet: { name: 'Solar Violet', accent: '#b829ff', lightAccent: '#6b00a3', error: '#ff4d00', rgb: '184, 41, 255' }
   };
 
   const CSS = `
@@ -51,6 +55,7 @@
       --surface: #111111;
       --border: #222222;
       --accent: #e8ff00;
+      --accent-text: #e8ff00;
       --accent2: #ff4d00;
       --dim: #666666;
       --text: #f0f0f0;
@@ -62,6 +67,33 @@
 
     *, *::before, *::after {
       box-sizing: border-box;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    [data-tip] {
+      position: relative;
+    }
+
+    [data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 0.25rem 0.5rem;
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 100;
     }
 
     html, body {
@@ -164,9 +196,9 @@
       gap: 0.4rem;
       white-space: nowrap;
       background: var(--surface);
-      color: var(--accent);
-      border: 1px solid var(--accent);
-      border-radius: 2px;
+      color: var(--accent-text);
+      border: 2px solid var(--accent);
+      border-radius: 0;
       padding: 0.5rem 1rem;
       font-family: var(--font);
       font-size: 0.78rem;
@@ -174,36 +206,41 @@
       letter-spacing: 0.14em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 150ms ease;
+      box-shadow: 4px 4px 0 var(--accent);
+      transition: background 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 120ms ease;
     }
 
     .btn:hover {
       background: var(--accent);
       color: var(--bg);
-      box-shadow: 0 0 18px rgba(232, 255, 0, 0.35);
+      transform: translate(4px, 4px);
+      box-shadow: 0 0 0 var(--accent);
     }
 
     .btn:active {
-      transform: translateY(1px);
+      transform: translate(5px, 5px);
     }
 
     .btn-danger {
       color: var(--error);
       border-color: var(--error);
+      box-shadow: 4px 4px 0 var(--error);
     }
 
     .btn-danger:hover {
       background: var(--error);
       color: var(--bg);
-      box-shadow: 0 0 18px rgba(255, 77, 0, 0.35);
+      transform: translate(4px, 4px);
+      box-shadow: 0 0 0 var(--error);
     }
 
     .glass-card {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 2px;
+      border: 2px solid var(--border);
+      border-radius: 0;
       padding: 1.75rem;
-      transition: border-color 200ms ease, box-shadow 200ms ease;
+      box-shadow: 4px 4px 0 var(--accent);
+      transition: border-color 200ms ease, opacity 200ms ease;
     }
 
     .typing-stage {
@@ -393,9 +430,396 @@
     .passage.view-tape {
       white-space: nowrap;
       overflow: hidden;
-      scroll-behavior: smooth;
       -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
       mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    }
+
+    .passage-track {
+      position: relative;
+      display: inline-block;
+      will-change: transform;
+    }
+
+    .char {
+      transition: color 220ms cubic-bezier(0.22, 1, 0.36, 1), text-shadow 220ms ease, opacity 220ms ease;
+    }
+
+    .char.correct,
+    .char.incorrect {
+      animation: charGlow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes charGlow {
+      0% { opacity: 0.45; }
+      100% { opacity: 1; }
+    }
+
+    .startup-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.1rem;
+      transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .startup-overlay.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .startup-logo {
+      margin: 0;
+      font-size: clamp(1.6rem, 4vw, 2.3rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      color: var(--text);
+      transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease;
+      will-change: transform;
+    }
+
+    .startup-logo span {
+      color: var(--accent);
+      text-shadow: 0 0 14px rgba(var(--glow-rgb), 0.4);
+    }
+
+    .startup-bar-track {
+      width: 180px;
+      height: 2px;
+      background: var(--border);
+      overflow: hidden;
+      transition: opacity 220ms ease;
+    }
+
+    .startup-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .header, .settings-panel, .footer-hint {
+      transition: opacity 200ms ease;
+    }
+
+    body.focus-locked .header,
+    body.focus-locked .settings-panel,
+    body.focus-locked .footer-hint {
+      opacity: 0.15;
+      pointer-events: none;
+    }
+
+    .typing-stage.is-paused .passage {
+      filter: blur(4px);
+      opacity: 0.4;
+    }
+
+    .delta-chip {
+      display: inline-block;
+      margin-left: 0.5rem;
+      padding: 0.15rem 0.45rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 2px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .delta-chip.up { color: var(--accent-text); border-color: var(--accent); }
+    .delta-chip.down { color: var(--error); border-color: var(--error); }
+
+    .grade-stamp {
+      display: inline-block;
+      padding: 0.45rem 1rem;
+      border: 3px solid var(--accent);
+      color: var(--accent-text);
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      transform: rotate(-4deg);
+      box-shadow: 4px 4px 0 var(--accent);
+      animation: stampSlam 340ms cubic-bezier(0.2, 0.9, 0.2, 1);
+    }
+
+    @keyframes stampSlam {
+      0% { transform: rotate(-4deg) scale(1.6); opacity: 0; }
+      65% { transform: rotate(-4deg) scale(0.95); opacity: 1; }
+      82% { transform: rotate(-2deg) scale(1.03); }
+      100% { transform: rotate(-4deg) scale(1); }
+    }
+
+    .stagger-card {
+      opacity: 0;
+      transform: translateY(10px);
+      animation: staggerIn 260ms ease forwards;
+    }
+
+    @keyframes staggerIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .win-leak-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .wl-card {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      padding: 1rem 1.2rem;
+      box-shadow: 4px 4px 0 var(--border);
+    }
+
+    .wl-card.win { border-color: var(--accent); box-shadow: 4px 4px 0 var(--accent); }
+    .wl-card.leak { border-color: var(--error); box-shadow: 4px 4px 0 var(--error); }
+
+    .cmd-list {
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .cmd-item {
+      padding: 0.55rem 0.75rem;
+      background: var(--bg);
+      border: 2px solid var(--border);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 0.8rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .cmd-item.active, .cmd-item:hover {
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .footer-hint {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--dim);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding-top: 0.5rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    .confetti-piece {
+      position: fixed;
+      top: -12px;
+      width: 8px;
+      height: 12px;
+      z-index: 10001;
+      pointer-events: none;
+      animation: confettiFall 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
+    }
+
+    .header, .settings-panel, .footer-hint {
+      transition: opacity 200ms ease;
+    }
+
+    body.focus-locked .header,
+    body.focus-locked .settings-panel,
+    body.focus-locked .footer-hint {
+      opacity: 0.15;
+      pointer-events: none;
+    }
+
+    .typing-stage.is-paused .passage {
+      filter: blur(4px);
+      opacity: 0.4;
+    }
+
+    .delta-chip {
+      display: inline-block;
+      margin-left: 0.5rem;
+      padding: 0.15rem 0.45rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 2px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .delta-chip.up { color: var(--accent-text); border-color: var(--accent); }
+    .delta-chip.down { color: var(--error); border-color: var(--error); }
+
+    .grade-stamp {
+      display: inline-block;
+      padding: 0.45rem 1rem;
+      border: 3px solid var(--accent);
+      color: var(--accent-text);
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      transform: rotate(-4deg);
+      box-shadow: 4px 4px 0 var(--accent);
+      animation: stampSlam 340ms cubic-bezier(0.2, 0.9, 0.2, 1);
+    }
+
+    @keyframes stampSlam {
+      0% { transform: rotate(-4deg) scale(1.6); opacity: 0; }
+      65% { transform: rotate(-4deg) scale(0.95); opacity: 1; }
+      82% { transform: rotate(-2deg) scale(1.03); }
+      100% { transform: rotate(-4deg) scale(1); }
+    }
+
+    .stagger-card {
+      opacity: 0;
+      transform: translateY(10px);
+      animation: staggerIn 260ms ease forwards;
+    }
+
+    @keyframes staggerIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .win-leak-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .wl-card {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      padding: 1rem 1.2rem;
+      box-shadow: 4px 4px 0 var(--border);
+    }
+
+    .wl-card.win { border-color: var(--accent); box-shadow: 4px 4px 0 var(--accent); }
+    .wl-card.leak { border-color: var(--error); box-shadow: 4px 4px 0 var(--error); }
+
+    .cmd-list {
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .cmd-item {
+      padding: 0.55rem 0.75rem;
+      background: var(--bg);
+      border: 2px solid var(--border);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 0.8rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .cmd-item.active, .cmd-item:hover {
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .footer-hint {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--dim);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding-top: 0.5rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    .confetti-piece {
+      position: fixed;
+      top: -12px;
+      width: 8px;
+      height: 12px;
+      z-index: 10001;
+      pointer-events: none;
+      animation: confettiFall 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(540deg); opacity: 0; }
+    }
+
+    .profile-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .profile-modal {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 2px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      box-shadow: 0 0 28px rgba(var(--glow-rgb), 0.2);
+    }
+
+    .profile-input {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 0.6rem 0.75rem;
+      font-family: var(--font);
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .profile-input:focus {
+      border-color: var(--accent);
+    }
+
+    .passage.view-tape.pace-letter .passage-track {
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .passage.view-tape.pace-word .passage-track {
+      transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .passage.view-tape.pace-glide .passage-track {
+      transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .passage.view-tape .word {
@@ -444,6 +868,10 @@
       filter: blur(0.6px);
     }
 
+    .passage.mode-mirrored {
+      transform: scaleX(-1);
+    }
+
     .caret.style-block {
       width: 0.6em;
       opacity: 0.35;
@@ -453,6 +881,39 @@
       width: 0.6em;
       height: 3px !important;
       transform: translateY(1.35em);
+    }
+
+    .ghost-caret {
+      position: absolute;
+      width: 2px;
+      background-color: var(--dim);
+      opacity: 0.55;
+      pointer-events: none;
+      transition: left 120ms linear, top 120ms linear, height 120ms linear;
+      z-index: 1;
+    }
+
+    .pause-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      background: rgba(10, 10, 10, 0.86);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+      margin-top: 1rem;
     }
 
     /* LIQUID GLASS / FRUTIGER AERO (DARKENED & SOFTENED GRASSY HD) */
@@ -640,6 +1101,19 @@
       display: inline-block;
       margin-right: 0.55em;
       white-space: nowrap;
+      position: relative;
+    }
+
+    .word.has-error::after {
+      content: '✕';
+      position: absolute;
+      top: -0.55em;
+      right: -0.35em;
+      font-size: 0.52em;
+      font-weight: 700;
+      color: var(--error);
+      text-shadow: 0 0 6px rgba(255, 77, 0, 0.55);
+      pointer-events: none;
     }
 
     .char {
@@ -831,18 +1305,30 @@
     timerInterval: null,
     remainingSeconds: 0,
     chartInstance: null,
+    paused: false,
+    lastKeyTime: null,
+    keystrokeDeltas: [],
+    keyIntervals: {},
+    bigramIntervals: {},
+    ghostTimer: null,
+    ghostCursor: 0,
+    audioCtx: null,
     settings: {
       lightMode: false,
       view: 'standard',
+      tapePace: 'letter',
       caretStyle: 'line',
       fontSize: 'medium',
       showLiveWpm: true,
-      sparks: true
+      sparks: true,
+      sound: true
     }
   };
 
   let passageEl;
   let caretEl;
+  let ghostCaretEl;
+  let pauseOverlayEl;
   let typingStageEl;
   let timerEl;
   let liveWpmEl;
@@ -862,6 +1348,20 @@
 
   const SUN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
   const MOON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const USER_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
+  function getCurrentUser() {
+    try {
+      return localStorage.getItem(USER_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function getUserKey(base) {
+    const u = getCurrentUser();
+    return u ? `${base}_${u}` : base;
+  }
 
   function buildAppShell() {
     const app = document.getElementById('app');
@@ -878,7 +1378,7 @@
 
     const title = document.createElement('h1');
     title.className = 'title';
-    title.innerHTML = 'NeoType <span>// Error Analytics</span>';
+    title.innerHTML = 'NeoType <span>// NeoFast your typing speed</span>';
 
     const controls = document.createElement('div');
     controls.className = 'controls';
@@ -914,8 +1414,15 @@
     [
       ['normal', 'Normal'],
       ['punctuation', 'Punctuation'],
+      ['case-sensitive', 'Case Sensitive'],
       ['numbers', 'Numbers'],
-      ['code', 'Code']
+      ['code', 'Code'],
+      ['reversed', 'Fun: Reversed'],
+      ['mirrored', 'Fun: Mirrored'],
+      ['alternating', 'Fun: aLtErNaTiNg'],
+      ['weak', 'Weak Words'],
+      ['weak-keys', 'Drill Weak Keys'],
+      ['daily', 'Daily Challenge']
     ].forEach(([val, label]) => {
       const opt = document.createElement('option');
       opt.value = val;
@@ -982,7 +1489,21 @@
       lightDarkBtn.blur();
     });
 
-    controls.append(hint, timeSelect, modeSelect, themeSelect, guideLink, settingsBtn, restartBtn, lightDarkBtn);
+    const profileBtn = document.createElement('button');
+    profileBtn.type = 'button';
+    profileBtn.className = 'btn';
+    profileBtn.id = 'profile-btn';
+    profileBtn.style.padding = '0.5rem';
+    profileBtn.setAttribute('aria-label', 'User profile');
+    const curUser = getCurrentUser();
+    profileBtn.setAttribute('data-tip', curUser ? `User: ${curUser}` : 'Guest Profile');
+    profileBtn.innerHTML = USER_SVG;
+    profileBtn.addEventListener('click', () => {
+      profileBtn.blur();
+      openProfileModal();
+    });
+
+    controls.append(hint, timeSelect, modeSelect, themeSelect, guideLink, settingsBtn, restartBtn, lightDarkBtn, profileBtn);
     header.append(title, controls);
 
     settingsEl = document.createElement('section');
@@ -1013,15 +1534,28 @@
     caretEl = document.createElement('div');
     caretEl.className = 'caret';
 
-    typingStageEl.append(timerEl, liveWpmEl, passageEl, caretEl);
+    ghostCaretEl = document.createElement('div');
+    ghostCaretEl.className = 'ghost-caret hidden';
+
+    pauseOverlayEl = document.createElement('div');
+    pauseOverlayEl.className = 'pause-overlay hidden';
+    pauseOverlayEl.textContent = 'CLICK OR PRESS ANY KEY TO RESUME';
+    pauseOverlayEl.addEventListener('click', () => resumeTest());
+
+    typingStageEl.append(timerEl, liveWpmEl, passageEl, ghostCaretEl, caretEl, pauseOverlayEl);
 
     resultsEl = document.createElement('section');
     resultsEl.className = 'glass-card hidden';
+    resultsEl.setAttribute('aria-live', 'polite');
 
     historyEl = document.createElement('section');
     historyEl.className = 'glass-card hidden';
 
-    container.append(header, settingsEl, liveHudEl, typingStageEl, resultsEl, historyEl);
+    const footerHintEl = document.createElement('footer');
+    footerHintEl.className = 'footer-hint';
+    footerHintEl.innerHTML = 'Ctrl+K Command Palette &nbsp;•&nbsp; ? Shortcuts &nbsp;•&nbsp; Tab Restart';
+
+    container.append(header, settingsEl, liveHudEl, typingStageEl, resultsEl, historyEl, footerHintEl);
     app.appendChild(container);
     hudTimeEl = document.getElementById('hud-time');
     hudWpmEl = document.getElementById('hud-wpm');
@@ -1029,9 +1563,85 @@
     hudAccEl = document.getElementById('hud-acc');
   }
 
+  let profileModalOpen = false;
+
+  function openProfileModal() {
+    if (profileModalOpen) return;
+    profileModalOpen = true;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'profile-modal-backdrop';
+
+    const curUser = getCurrentUser();
+    const modal = document.createElement('div');
+    modal.className = 'profile-modal';
+    modal.innerHTML = `
+      <h2 class="section-title" style="margin:0;">User Profile</h2>
+      <p class="empty-state" style="margin:0;">Signed in as: <strong style="color:var(--accent);">${curUser || 'Guest'}</strong></p>
+      <input type="text" class="profile-input" id="profile-username-input" placeholder="Enter username..." value="${curUser}" maxlength="24" />
+      <div style="display:flex;gap:0.5rem;justify-content:flex-end;flex-wrap:wrap;">
+        ${curUser ? '<button type="button" class="btn btn-danger" id="profile-logout-btn">Log Out</button>' : ''}
+        <button type="button" class="btn" id="profile-close-btn">Cancel</button>
+        <button type="button" class="btn" id="profile-signup-btn">Sign Up</button>
+        <button type="button" class="btn" id="profile-save-btn">Sign In</button>
+      </div>
+    `;
+
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+
+    const close = () => {
+      profileModalOpen = false;
+      backdrop.remove();
+    };
+
+    const input = document.getElementById('profile-username-input');
+    input.focus();
+
+    document.getElementById('profile-close-btn').addEventListener('click', close);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) close();
+    });
+
+    const applyUser = (name) => {
+      try {
+        if (name) localStorage.setItem(USER_STORAGE_KEY, name);
+        else localStorage.removeItem(USER_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      const btn = document.getElementById('profile-btn');
+      if (btn) {
+        btn.innerHTML = USER_SVG;
+        btn.setAttribute('data-tip', name ? `User: ${name}` : 'Guest Profile');
+      }
+      loadSettings();
+      applySettings();
+      applyTheme(loadTheme());
+      renderHistory();
+      close();
+    };
+
+    document.getElementById('profile-save-btn').addEventListener('click', () => {
+      applyUser(input.value.trim());
+    });
+    document.getElementById('profile-signup-btn').addEventListener('click', () => {
+      applyUser(input.value.trim());
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyUser(input.value.trim());
+      if (e.key === 'Escape') close();
+    });
+
+    const logoutBtn = document.getElementById('profile-logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => applyUser(''));
+    }
+  }
+
   function loadSettings() {
     try {
-      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      const raw = localStorage.getItem(getUserKey(SETTINGS_STORAGE_KEY));
       if (raw) {
         Object.assign(state.settings, JSON.parse(raw));
       }
@@ -1042,7 +1652,7 @@
 
   function saveSettings() {
     try {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(state.settings));
+      localStorage.setItem(getUserKey(SETTINGS_STORAGE_KEY), JSON.stringify(state.settings));
     } catch {
       // Ignore storage errors
     }
@@ -1054,10 +1664,13 @@
     const ldBtn = document.getElementById('light-dark-btn');
     if (ldBtn) ldBtn.innerHTML = state.settings.lightMode ? `${MOON_SVG}<span>Dark</span>` : `${SUN_SVG}<span>Light</span>`;
 
-    passageEl.classList.remove('view-scroll', 'view-fade', 'view-tape');
+    passageEl.classList.remove('view-scroll', 'view-fade', 'view-tape', 'pace-letter', 'pace-word', 'pace-glide', 'mode-mirrored');
+    if (state.typingMode === 'mirrored') passageEl.classList.add('mode-mirrored');
     if (state.settings.view === 'scroll') passageEl.classList.add('view-scroll');
     if (state.settings.view === 'fade') passageEl.classList.add('view-fade');
-    if (state.settings.view === 'tape') passageEl.classList.add('view-tape');
+    if (state.settings.view === 'tape') {
+      passageEl.classList.add('view-tape', `pace-${state.settings.tapePace || 'letter'}`);
+    }
 
     const sizes = { small: '1.15rem', medium: '1.5rem', large: '1.95rem' };
     passageEl.style.fontSize = sizes[state.settings.fontSize] || sizes.medium;
@@ -1108,6 +1721,11 @@
         ['fade', 'Fade Focus'],
         ['tape', 'Tape Flow']
       ]),
+      makeSelect('Tape Pace', 'tapePace', [
+        ['letter', 'Per Letter'],
+        ['word', 'Per Word'],
+        ['glide', 'Smooth Glide']
+      ]),
       makeSelect('Caret Style', 'caretStyle', [
         ['line', 'Line'],
         ['block', 'Block'],
@@ -1123,6 +1741,10 @@
         ['false', 'Off']
       ]),
       makeSelect('Typing Sparks', 'sparks', [
+        ['true', 'On'],
+        ['false', 'Off']
+      ]),
+      makeSelect('Key Sounds', 'sound', [
         ['true', 'On'],
         ['false', 'Off']
       ])
@@ -1146,20 +1768,101 @@
     });
   }
 
+  function loadWeakWords() {
+    try {
+      const raw = localStorage.getItem(getUserKey(WEAK_WORDS_KEY));
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveWeakWords(wordsList) {
+    try {
+      const existing = new Set(loadWeakWords());
+      wordsList.forEach((w) => {
+        if (w) existing.add(w);
+      });
+      localStorage.setItem(getUserKey(WEAK_WORDS_KEY), JSON.stringify(Array.from(existing).slice(-60)));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function getDailyDateStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function getDailySeed() {
+    const str = getDailyDateStr();
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function getWeakKeyWords() {
+    const attempts = loadAttempts();
+    const weights = {};
+    attempts.forEach((att) => {
+      if (!att || !att.errorsByChar) return;
+      Object.entries(att.errorsByChar).forEach(([ch, cnt]) => {
+        weights[ch] = (weights[ch] || 0) + cnt;
+      });
+    });
+    const keys = Object.keys(weights);
+    if (keys.length === 0) return [];
+    const scored = WORDS.map((w) => {
+      let score = 0;
+      for (let i = 0; i < w.length; i++) score += weights[w[i]] || 0;
+      return { w, score };
+    }).sort((a, b) => b.score - a.score);
+    return scored.slice(0, 35).map((item) => item.w);
+  }
+
   function generatePassage() {
     const wordCounts = { small: 40, medium: PASSAGE_WORD_COUNT, large: 16 };
     const count = state.timeMode === 'words' ? (wordCounts[state.settings.fontSize] || PASSAGE_WORD_COUNT) : 55;
     const punct = ['.', ',', '!', '?', ';', ':'];
+    const weakPool = state.typingMode === 'weak' ? loadWeakWords() : [];
+    const weakKeyPool = state.typingMode === 'weak-keys' ? getWeakKeyWords() : [];
+    const rng = state.typingMode === 'daily' ? mulberry32(getDailySeed()) : Math.random;
     const selected = [];
     for (let i = 0; i < count; i++) {
-      if (state.typingMode === 'code') {
-        selected.push(CODE_WORDS[Math.floor(Math.random() * CODE_WORDS.length)]);
-      } else if (state.typingMode === 'numbers' && Math.random() < 0.35) {
-        selected.push(String(Math.floor(10 + Math.random() * 9990)));
+      if (state.typingMode === 'weak' && weakPool.length > 0) {
+        selected.push(weakPool[Math.floor(rng() * weakPool.length)]);
+      } else if (state.typingMode === 'weak-keys' && weakKeyPool.length > 0) {
+        selected.push(weakKeyPool[Math.floor(rng() * weakKeyPool.length)]);
+      } else if (state.typingMode === 'code') {
+        selected.push(CODE_WORDS[Math.floor(rng() * CODE_WORDS.length)]);
+      } else if (state.typingMode === 'numbers' && rng() < 0.35) {
+        selected.push(String(Math.floor(10 + rng() * 9990)));
       } else {
-        let word = WORDS[Math.floor(Math.random() * WORDS.length)];
-        if (state.typingMode === 'punctuation' && Math.random() < 0.3) {
-          word += punct[Math.floor(Math.random() * punct.length)];
+        let word = WORDS[Math.floor(rng() * WORDS.length)];
+        if (state.typingMode === 'punctuation' && rng() < 0.35) {
+          word += punct[Math.floor(rng() * punct.length)];
+        } else if (state.typingMode === 'case-sensitive') {
+          if (rng() < 0.45) word = word[0].toUpperCase() + word.slice(1);
+          else if (rng() < 0.15) word = word.toUpperCase();
+        } else if (state.typingMode === 'reversed') {
+          word = word.split('').reverse().join('');
+        } else if (state.typingMode === 'alternating') {
+          word = word.split('').map((c, idx) => (idx % 2 === 1 ? c.toUpperCase() : c)).join('');
         }
         selected.push(word);
       }
@@ -1173,6 +1876,8 @@
     state.wordBoundaries = [];
 
     let flatIndex = 0;
+    const track = document.createElement('div');
+    track.className = 'passage-track';
     state.words.forEach((word, wIdx) => {
       const wordSpan = document.createElement('span');
       wordSpan.className = 'word';
@@ -1205,10 +1910,186 @@
       }
 
       state.wordBoundaries.push({ start, end: flatIndex });
-      passageEl.appendChild(wordSpan);
+      track.appendChild(wordSpan);
     });
+    passageEl.appendChild(track);
 
     updateCaretPosition();
+  }
+
+  function playKeyClick(isCorrect) {
+    if (!state.settings.sound) return;
+    try {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        state.audioCtx = new Ctx();
+      }
+      if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+      const now = state.audioCtx.currentTime;
+      const osc = state.audioCtx.createOscillator();
+      const gain = state.audioCtx.createGain();
+      osc.type = isCorrect ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(isCorrect ? 680 : 180, now);
+      osc.frequency.exponentialRampToValueAtTime(isCorrect ? 220 : 95, now + 0.032);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+      osc.connect(gain);
+      gain.connect(state.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.038);
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  function playPbFanfare() {
+    if (!state.settings.sound) return;
+    try {
+      if (!state.audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        state.audioCtx = new Ctx();
+      }
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        const t = state.audioCtx.currentTime + i * 0.075;
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.06, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  function spawnConfetti() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e8ff00';
+    const colors = [accent, '#ffffff', '#ff4d00', '#00e5ff'];
+    for (let i = 0; i < 28; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = `${Math.random() * 100}vw`;
+      piece.style.backgroundColor = colors[i % colors.length];
+      piece.style.animationDelay = `${Math.random() * 0.35}s`;
+      piece.style.animationDuration = `${1.1 + Math.random() * 0.6}s`;
+      document.body.appendChild(piece);
+      setTimeout(() => piece.remove(), 1900);
+    }
+  }
+
+  function stopGhostReplay() {
+    if (state.ghostTimer) {
+      clearTimeout(state.ghostTimer);
+      state.ghostTimer = null;
+    }
+    if (ghostCaretEl) ghostCaretEl.classList.add('hidden');
+  }
+
+  function startGhostReplay() {
+    stopGhostReplay();
+    let deltas = [];
+    try {
+      const raw = localStorage.getItem(getUserKey(PB_GHOST_KEY));
+      deltas = raw ? JSON.parse(raw) : [];
+    } catch {
+      deltas = [];
+    }
+    if (!Array.isArray(deltas) || deltas.length === 0) return;
+    state.ghostCursor = 0;
+    ghostCaretEl.classList.remove('hidden');
+
+    const step = () => {
+      if (state.finished || state.paused || state.ghostCursor >= state.charNodes.length || state.ghostCursor >= deltas.length) {
+        return;
+      }
+      const node = state.charNodes[state.ghostCursor];
+      if (node && node.el) {
+        ghostCaretEl.style.left = `${node.el.offsetLeft + typingStageEl.clientLeft}px`;
+        ghostCaretEl.style.top = `${node.el.offsetTop + typingStageEl.clientTop}px`;
+        ghostCaretEl.style.height = `${node.el.offsetHeight || 24}px`;
+      }
+      const delay = Math.max(25, Math.min(800, deltas[state.ghostCursor] || 120));
+      state.ghostCursor += 1;
+      state.ghostTimer = setTimeout(step, delay);
+    };
+    step();
+  }
+
+  function setFocusLocked(locked) {
+    document.body.classList.toggle('focus-locked', locked);
+  }
+
+  function pauseTest() {
+    if (state.startTime === null || state.finished || state.paused) return;
+    state.paused = true;
+    setFocusLocked(false);
+    if (state.timerInterval) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
+    stopGhostReplay();
+    if (typingStageEl) typingStageEl.classList.add('is-paused');
+    if (pauseOverlayEl) pauseOverlayEl.classList.remove('hidden');
+  }
+
+  function resumeTest() {
+    if (!state.paused) return;
+    state.paused = false;
+    if (typingStageEl) typingStageEl.classList.remove('is-paused');
+    if (pauseOverlayEl) pauseOverlayEl.classList.add('hidden');
+    if (state.timeMode !== 'words' && !state.finished && state.remainingSeconds > 0) {
+      state.timerInterval = setInterval(() => {
+        state.remainingSeconds -= 1;
+        const tText = `${Math.max(0, state.remainingSeconds)}s`;
+        timerEl.textContent = tText;
+        if (hudTimeEl) hudTimeEl.textContent = tText;
+        if (state.remainingSeconds <= 0) finishTest();
+      }, 1000);
+    }
+  }
+
+  function exportShareCard(attempt) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e8ff00';
+
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(0, 0, 720, 360);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(16, 16, 688, 328);
+
+    ctx.fillStyle = '#f0f0f0';
+    ctx.font = 'bold 26px monospace';
+    ctx.fillText('NEOTYPE // NEOFAST', 44, 66);
+
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 64px monospace';
+    ctx.fillText(`${attempt.wpm} WPM`, 44, 165);
+
+    ctx.fillStyle = '#f0f0f0';
+    ctx.font = '24px monospace';
+    ctx.fillText(`ACCURACY: ${attempt.accuracy}%`, 44, 225);
+    ctx.fillText(`STREAK: ${attempt.longestStreak}`, 44, 265);
+    ctx.fillStyle = '#666666';
+    ctx.font = '16px monospace';
+    ctx.fillText(new Date(attempt.date).toLocaleDateString(), 44, 312);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `neotype-${attempt.wpm}wpm.png`;
+    a.click();
   }
 
   function updateCaretPosition() {
@@ -1218,10 +2099,32 @@
     const node = state.charNodes[targetIdx];
     if (!node) return;
 
-    if (state.settings.view === 'scroll' || state.settings.view === 'tape') {
-      const ratio = state.settings.view === 'tape' ? 0.45 : 0.35;
-      const offsetInPassage = node.el.offsetLeft - passageEl.clientWidth * ratio;
-      passageEl.scrollLeft = Math.max(0, offsetInPassage);
+    const track = passageEl.querySelector('.passage-track');
+    if (state.settings.view === 'tape' && track) {
+      const wIdx = state.wordBoundaries.findIndex((b) => state.cursor >= b.start && state.cursor < b.end);
+      const wordEl = wIdx !== -1 ? track.children[wIdx] : null;
+      const charInTrack = (wordEl ? wordEl.offsetLeft : 0) + node.el.offsetLeft;
+      const targetOffset = state.settings.tapePace === 'word' && wordEl
+        ? wordEl.offsetLeft
+        : charInTrack;
+      const centerOffset = targetOffset - passageEl.clientWidth * 0.45;
+      track.style.transform = `translate3d(${-centerOffset}px, 0, 0)`;
+
+      const charLeft = state.cursor >= state.charNodes.length
+        ? charInTrack + node.el.offsetWidth
+        : charInTrack;
+      caretEl.style.left = `${passageEl.offsetLeft + charLeft - centerOffset}px`;
+      caretEl.style.top = `${passageEl.offsetTop + (wordEl ? wordEl.offsetTop : 0) + node.el.offsetTop}px`;
+      caretEl.style.height = `${node.el.offsetHeight || 24}px`;
+      return;
+    }
+
+    if (track) {
+      track.style.transform = 'none';
+      if (state.settings.view === 'scroll') {
+        const offsetInPassage = node.el.offsetLeft - passageEl.clientWidth * 0.35;
+        passageEl.scrollLeft = Math.max(0, offsetInPassage);
+      }
     }
 
     const stageRect = typingStageEl.getBoundingClientRect();
@@ -1281,7 +2184,7 @@
 
   function loadAttempts() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(getUserKey(STORAGE_KEY));
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
@@ -1294,7 +2197,7 @@
     try {
       const attempts = loadAttempts();
       attempts.push(attempt);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(attempts));
+      localStorage.setItem(getUserKey(STORAGE_KEY), JSON.stringify(attempts));
     } catch {
       // Ignore storage quota or access errors
     }
@@ -1302,7 +2205,7 @@
 
   function clearAttempts() {
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(getUserKey(STORAGE_KEY));
     } catch {
       // Ignore storage access errors
     }
@@ -1310,7 +2213,7 @@
 
   function loadTheme() {
     try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      const saved = localStorage.getItem(getUserKey(THEME_STORAGE_KEY));
       return saved && THEMES[saved] ? saved : 'acid';
     } catch {
       return 'acid';
@@ -1321,11 +2224,12 @@
     const theme = THEMES[key] || THEMES.acid;
     const root = document.documentElement.style;
     root.setProperty('--accent', theme.accent);
+    root.setProperty('--accent-text', state.settings.lightMode ? theme.lightAccent : theme.accent);
     root.setProperty('--neon', theme.accent);
     root.setProperty('--error', theme.error);
     root.setProperty('--glow-rgb', theme.rgb);
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, key);
+      localStorage.setItem(getUserKey(THEME_STORAGE_KEY), key);
     } catch {
       // Ignore storage errors
     }
@@ -1456,7 +2360,160 @@
     });
   }
 
+  function animateCountUp(el, target, suffix = '') {
+    if (!el) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.textContent = `${target}${suffix}`;
+      return;
+    }
+    const start = performance.now();
+    const duration = 600;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = `${Math.round(target * eased)}${suffix}`;
+      if (t < 1) requestAnimationFrame(step);
+      else el.textContent = `${target}${suffix}`;
+    };
+    requestAnimationFrame(step);
+  }
+
+  function getGradeStamp(wpm, acc, avgWpm) {
+    if (acc >= 97) return 'CLEAN RUN';
+    if (wpm > avgWpm && acc < 92) return 'FAST BUT SLOPPY';
+    if (acc >= 92) return 'STEADY';
+    return 'WARM-UP';
+  }
+
+  function startWeakKeyPractice(ch) {
+    const key = ch.toLowerCase();
+    const matching = WORDS.filter((w) => w.includes(key));
+    state.typingMode = 'normal';
+    const modeSel = document.querySelector('select[aria-label="Select typing mode"]');
+    if (modeSel) modeSel.value = 'normal';
+    resetTest();
+    if (matching.length >= 4) {
+      const count = state.words.length;
+      state.words = Array.from({ length: count }, () => matching[Math.floor(Math.random() * matching.length)]);
+      renderPassage();
+      applySettings();
+    }
+  }
+
+  function openCommandPalette() {
+    if (profileModalOpen) return;
+    profileModalOpen = true;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'profile-modal-backdrop';
+
+    const commands = [
+      ...['words', '5', '10', '30', '60'].map((m) => ({
+        label: `Time Mode: ${m === 'words' ? '25 Words' : m === '60' ? '1 min' : m + 's'}`,
+        action: () => {
+          state.timeMode = m;
+          const s = document.querySelector('select[aria-label="Select time mode"]');
+          if (s) s.value = m;
+          resetTest();
+        }
+      })),
+      ...[['normal', 'Normal'], ['punctuation', 'Punctuation'], ['numbers', 'Numbers'], ['code', 'Code']].map(([v, l]) => ({
+        label: `Text Type: ${l}`,
+        action: () => {
+          state.typingMode = v;
+          const s = document.querySelector('select[aria-label="Select typing mode"]');
+          if (s) s.value = v;
+          resetTest();
+        }
+      })),
+      ...[['standard', 'Standard'], ['scroll', 'Caret Scroll'], ['fade', 'Fade Focus'], ['tape', 'Tape Flow']].map(([v, l]) => ({
+        label: `Typing View: ${l}`,
+        action: () => { state.settings.view = v; saveSettings(); applySettings(); }
+      })),
+      ...Object.entries(THEMES).map(([k, t]) => ({
+        label: `Theme: ${t.name}`,
+        action: () => {
+          applyTheme(k);
+          const s = document.querySelector('select[aria-label="Select neon theme"]');
+          if (s) s.value = k;
+        }
+      })),
+      { label: 'Toggle Light / Dark Mode', action: () => document.getElementById('light-dark-btn')?.click() },
+      { label: 'Open Profile', action: () => setTimeout(openProfileModal, 10) },
+      { label: 'Open Guidebook', action: () => { window.location.href = 'guide.html'; } },
+      { label: 'Clear History', action: () => { if (window.confirm('Clear all saved typing attempts?')) { clearAttempts(); renderHistory(); } } }
+    ];
+
+    const modal = document.createElement('div');
+    modal.className = 'profile-modal';
+    modal.innerHTML = `
+      <h2 class="section-title" style="margin:0;">Command Palette</h2>
+      <input type="text" class="profile-input" id="cmd-search-input" placeholder="Type a command..." />
+      <div class="cmd-list" id="cmd-list"></div>
+    `;
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+
+    const input = document.getElementById('cmd-search-input');
+    const listEl = document.getElementById('cmd-list');
+    let activeIdx = 0;
+    let filtered = commands;
+
+    const close = () => {
+      profileModalOpen = false;
+      backdrop.remove();
+    };
+
+    const renderList = () => {
+      const q = input.value.trim().toLowerCase();
+      filtered = commands.filter((c) => c.label.toLowerCase().includes(q));
+      activeIdx = Math.min(activeIdx, Math.max(0, filtered.length - 1));
+      listEl.innerHTML = '';
+      filtered.forEach((cmd, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cmd-item' + (idx === activeIdx ? ' active' : '');
+        btn.textContent = cmd.label;
+        btn.addEventListener('click', () => { close(); cmd.action(); });
+        listEl.appendChild(btn);
+      });
+    };
+
+    input.addEventListener('input', () => { activeIdx = 0; renderList(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = (activeIdx + 1) % Math.max(1, filtered.length); renderList(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = (activeIdx - 1 + Math.max(1, filtered.length)) % Math.max(1, filtered.length); renderList(); }
+      else if (e.key === 'Enter' && filtered[activeIdx]) { e.preventDefault(); const act = filtered[activeIdx].action; close(); act(); }
+    });
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+    renderList();
+    input.focus();
+  }
+
+  function openShortcutCheatSheet() {
+    if (profileModalOpen) return;
+    profileModalOpen = true;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'profile-modal-backdrop';
+    const modal = document.createElement('div');
+    modal.className = 'profile-modal';
+    modal.innerHTML = `
+      <h2 class="section-title" style="margin:0;">Keyboard Shortcuts</h2>
+      <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">Tab</strong> — Restart test</p>
+      <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">Ctrl+K / Cmd+K</strong> — Command palette</p>
+      <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">?</strong> — Show this cheat-sheet</p>
+      <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">Backspace</strong> — Delete last character</p>
+      <button type="button" class="btn" id="shortcut-close-btn">Close</button>
+    `;
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    const close = () => { profileModalOpen = false; backdrop.remove(); };
+    document.getElementById('shortcut-close-btn').addEventListener('click', close);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  }
+
   function finishTest() {
+    if (state.paused) return;
     if (state.finished) return;
     state.finished = true;
     state.endTime = performance.now();
@@ -1489,6 +2546,33 @@
       errorsByChar: { ...state.errorsByChar }
     };
 
+    const runWeakWords = [];
+    state.wordBoundaries.forEach((b, idx) => {
+      for (let p = b.start; p < b.end; p++) {
+        if (state.everErroredAt.has(p) && state.words[idx]) {
+          runWeakWords.push(state.words[idx]);
+          break;
+        }
+      }
+    });
+    if (runWeakWords.length > 0) {
+      saveWeakWords(runWeakWords);
+    }
+
+    stopGhostReplay();
+    if (isNewPb) {
+      spawnConfetti();
+      playPbFanfare();
+    }
+
+    if (isNewPb && state.keystrokeDeltas.length > 0) {
+      try {
+        localStorage.setItem(getUserKey(PB_GHOST_KEY), JSON.stringify(state.keystrokeDeltas));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
     saveAttempt(attempt);
     renderResults(attempt, isNewPb, wordSpeeds);
     renderHistory();
@@ -1499,9 +2583,52 @@
     const topErrors = getTopErrors(attempt.errorsByChar, 5);
     const errorsHtml = topErrors.length > 0
       ? `<div class="error-chips">${topErrors.map(([ch, count]) =>
-          `<span class="error-chip"><strong>${formatErrorChar(ch)}</strong> - ${count}</span>`
-        ).join('')}</div>`
+        `<span class="error-chip"><strong>${formatErrorChar(ch)}</strong> - ${count}</span>`
+      ).join('')}</div>`
       : '<p class="empty-state">No mistyped letters in this run.</p>';
+
+    const topSlowKeys = Object.entries(state.keyIntervals)
+      .map(([k, arr]) => [k, Math.round(arr.reduce((a, b) => a + b, 0) / arr.length)])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+
+    const topSlowBigrams = Object.entries(state.bigramIntervals)
+      .map(([k, arr]) => [k, Math.round(arr.reduce((a, b) => a + b, 0) / arr.length)])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+
+    const slowKeysHtml = topSlowKeys.length > 0
+      ? `<div class="error-chips">${topSlowKeys.map(([ch, ms]) => `<span class="error-chip"><strong>${formatErrorChar(ch)}</strong> - ${ms}ms</span>`).join('')}</div>`
+      : '<p class="empty-state">No data yet. Type something, we\'re watching.</p>';
+
+    const slowBigramsHtml = topSlowBigrams.length > 0
+      ? `<div class="error-chips">${topSlowBigrams.map(([bg, ms]) => `<span class="error-chip"><strong>${bg}</strong> - ${ms}ms</span>`).join('')}</div>`
+      : '<p class="empty-state">No data yet. Type something, we\'re watching.</p>';
+
+    const prevAttempts = loadAttempts();
+    const prevSame = prevAttempts.filter((a) => a && typeof a.wpm === 'number');
+    const prevLast = prevSame.length ? prevSame[prevSame.length - 1] : null;
+    const avgWpm = prevSame.length ? Math.round(prevSame.reduce((s, a) => s + a.wpm, 0) / prevSame.length) : 0;
+    const prevBestStreak = prevSame.reduce((m, a) => Math.max(m, a.longestStreak || 0), 0);
+
+    const wpmDelta = prevLast ? attempt.wpm - prevLast.wpm : null;
+    const accDelta = prevLast ? attempt.accuracy - prevLast.accuracy : null;
+    const wpmDeltaHtml = wpmDelta === null ? '' : `<span class="delta-chip ${wpmDelta >= 0 ? 'up' : 'down'}">${wpmDelta >= 0 ? '▲ +' : '▼ '}${wpmDelta} WPM</span>`;
+    const accDeltaHtml = accDelta === null ? '' : `<span class="delta-chip ${accDelta >= 0 ? 'up' : 'down'}">${accDelta >= 0 ? '▲ +' : '▼ '}${accDelta}%</span>`;
+
+    const grade = getGradeStamp(attempt.wpm, attempt.accuracy, avgWpm);
+
+    let winText = 'Solid baseline run — keep building momentum.';
+    if (isNewPb) winText = `New personal best at ${attempt.wpm} WPM!`;
+    else if (attempt.longestStreak > prevBestStreak) winText = `New best streak of ${attempt.longestStreak} clean characters!`;
+    else if (attempt.accuracy > (prevSame.length ? prevSame.reduce((s, a) => s + (a.accuracy || 0), 0) / prevSame.length : 0)) {
+      winText = `Accuracy (${attempt.accuracy}%) beat your personal average.`;
+    }
+
+    const topLeak = topErrors[0];
+    const leakHtml = topLeak
+      ? `<p class="empty-state" style="margin:0 0 0.75rem;">Most mistyped: <strong style="color:var(--error);">${formatErrorChar(topLeak[0])}</strong> (${topLeak[1]}x). Slow down slightly before "${formatErrorChar(topLeak[0])}".</p><button type="button" class="btn" id="practice-leak-btn">PRACTICE THIS KEY</button>`
+      : '<p class="empty-state" style="margin:0;">NO LEAKS. SUSPICIOUSLY CLEAN.</p>';
 
     const pbHtml = isNewPb ? '<div class="pb-banner">★ New Personal Best!</div>' : '';
     const chartHtml = wordSpeeds.length > 0
@@ -1509,25 +2636,58 @@
       : '';
 
     resultsEl.innerHTML = `
-      ${pbHtml}
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+        <div class="grade-stamp">${grade}</div>
+        ${pbHtml}
+        <button type="button" class="btn" id="share-card-btn">Share Result Card</button>
+      </div>
       <div class="results-grid">
-        <div class="stat-box">
+        <div class="stat-box stagger-card" style="animation-delay:0ms">
           <div class="stat-label">Net WPM</div>
-          <div class="stat-value">${attempt.wpm}</div>
+          <div class="stat-value"><span id="res-wpm-val">0</span>${wpmDeltaHtml}</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box stagger-card" style="animation-delay:70ms">
           <div class="stat-label">Accuracy</div>
-          <div class="stat-value">${attempt.accuracy}%</div>
+          <div class="stat-value"><span id="res-acc-val">0%</span>${accDeltaHtml}</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box stagger-card" style="animation-delay:140ms">
           <div class="stat-label">Longest Streak</div>
-          <div class="stat-value">${attempt.longestStreak}</div>
+          <div class="stat-value"><span id="res-streak-val">0</span></div>
+        </div>
+      </div>
+      <div class="win-leak-grid">
+        <div class="wl-card win stagger-card" style="animation-delay:210ms">
+          <h2 class="section-title" style="margin-bottom:0.5rem;">WIN</h2>
+          <p class="empty-state" style="margin:0;">${winText}</p>
+        </div>
+        <div class="wl-card leak stagger-card" style="animation-delay:280ms">
+          <h2 class="section-title" style="margin-bottom:0.5rem;color:var(--error);">LEAK</h2>
+          ${leakHtml}
         </div>
       </div>
       ${chartHtml}
-      <h2 class="section-title">Most Mistyped Letters</h2>
-      ${errorsHtml}
+      <div class="analytics-grid">
+        <div>
+          <h2 class="section-title">Most Mistyped Letters</h2>
+          ${errorsHtml}
+        </div>
+        <div>
+          <h2 class="section-title">Slowest Keys</h2>
+          ${slowKeysHtml}
+        </div>
+        <div>
+          <h2 class="section-title">Slowest Letter Pairs</h2>
+          ${slowBigramsHtml}
+        </div>
+      </div>
     `;
+    animateCountUp(document.getElementById('res-wpm-val'), attempt.wpm);
+    animateCountUp(document.getElementById('res-acc-val'), attempt.accuracy, '%');
+    animateCountUp(document.getElementById('res-streak-val'), attempt.longestStreak);
+    const leakBtn = document.getElementById('practice-leak-btn');
+    if (leakBtn && topLeak) leakBtn.addEventListener('click', () => startWeakKeyPractice(topLeak[0]));
+    const shareBtn = document.getElementById('share-card-btn');
+    if (shareBtn) shareBtn.addEventListener('click', () => exportShareCard(attempt));
     resultsEl.classList.remove('hidden');
     if (wordSpeeds.length > 0) {
       renderWordSpeedChart(wordSpeeds);
@@ -1554,7 +2714,7 @@
       </div>
     `;
 
-    let tableHtml = '<p class="empty-state">No attempts yet</p>';
+    let tableHtml = '<p class="empty-state">No data yet. Type something, we\'re watching.</p>';
     if (recent.length > 0) {
       const rows = recent.map((att) => {
         const d = new Date(att.date);
@@ -1588,11 +2748,11 @@
       <div class="overall-errors">
         <h2 class="section-title">Overall Most Mistyped Letters</h2>
         ${topOverall.length > 0
-          ? `<div class="error-chips">${topOverall.map(([ch, count]) =>
-              `<span class="error-chip"><strong>${formatErrorChar(ch)}</strong> - ${count}</span>`
-            ).join('')}</div>`
-          : '<p class="empty-state">No attempts yet</p>'
-        }
+        ? `<div class="error-chips">${topOverall.map(([ch, count]) =>
+          `<span class="error-chip"><strong>${formatErrorChar(ch)}</strong> - ${count}</span>`
+        ).join('')}</div>`
+        : '<p class="empty-state">No attempts yet</p>'
+      }
       </div>
     `;
 
@@ -1610,12 +2770,28 @@
   }
 
   function handleKeydown(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openCommandPalette();
+      return;
+    }
+    if (profileModalOpen) return;
+    if (state.paused) {
+      resumeTest();
+      return;
+    }
+    if (e.key === '?' && state.startTime === null) {
+      e.preventDefault();
+      openShortcutCheatSheet();
+      return;
+    }
     if (e.key === 'Tab') {
       e.preventDefault();
       resetTest();
       return;
     }
 
+    if (state.paused) return;
     if (state.finished) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === 'Shift' || e.key === 'CapsLock' || e.key === 'Escape') return;
@@ -1640,6 +2816,8 @@
     const now = performance.now();
     if (state.startTime === null) {
       state.startTime = now;
+      setFocusLocked(true);
+      startGhostReplay();
       if (state.timeMode !== 'words') {
         state.remainingSeconds = Number(state.timeMode);
         timerEl.textContent = `${state.remainingSeconds}s`;
@@ -1668,8 +2846,26 @@
       }
     }
 
+    const delta = state.lastKeyTime ? Math.round(now - state.lastKeyTime) : 0;
+    state.lastKeyTime = now;
+    state.keystrokeDeltas.push(delta);
+    if (delta > 0 && delta < 2500) {
+      const expKey = currentNode.expected.toLowerCase();
+      if (!state.keyIntervals[expKey]) state.keyIntervals[expKey] = [];
+      state.keyIntervals[expKey].push(delta);
+      if (state.cursor > 0 && state.charNodes[state.cursor - 1]) {
+        const prevCh = state.charNodes[state.cursor - 1].expected.toLowerCase();
+        if (prevCh !== ' ' && expKey !== ' ') {
+          const pair = prevCh + expKey;
+          if (!state.bigramIntervals[pair]) state.bigramIntervals[pair] = [];
+          state.bigramIntervals[pair].push(delta);
+        }
+      }
+    }
+
     state.totalKeystrokes += 1;
     const isCorrect = e.key === currentNode.expected;
+    playKeyClick(isCorrect);
 
     if (isCorrect) {
       state.correctKeystrokes += 1;
@@ -1680,6 +2876,10 @@
       currentNode.el.classList.add('incorrect');
       currentNode.el.classList.remove('correct');
       recordError(currentNode.expected, state.cursor);
+      const track = passageEl.querySelector('.passage-track');
+      if (wIdx !== -1 && track && track.children[wIdx]) {
+        track.children[wIdx].classList.add('has-error');
+      }
     }
 
     pulseStage(isCorrect);
@@ -1731,6 +2931,15 @@
     state.everErroredAt = new Set();
     state.wordTimings = [];
     state.currentWordIdx = 0;
+    state.paused = false;
+    state.lastKeyTime = null;
+    state.keystrokeDeltas = [];
+    state.keyIntervals = {};
+    state.bigramIntervals = {};
+    stopGhostReplay();
+    setFocusLocked(false);
+    if (typingStageEl) typingStageEl.classList.remove('is-paused');
+    if (pauseOverlayEl) pauseOverlayEl.classList.add('hidden');
 
     if (state.timeMode !== 'words') {
       state.remainingSeconds = Number(state.timeMode);
@@ -1760,14 +2969,61 @@
     applySettings();
   }
 
+  function runStartupSequence() {
+    const headerTitle = document.querySelector('.header .title');
+    const overlay = document.createElement('div');
+    overlay.className = 'startup-overlay';
+
+    const logo = document.createElement('h1');
+    logo.className = 'startup-logo';
+    logo.innerHTML = 'NeoType <span>// NeoFast</span>';
+
+    const barTrack = document.createElement('div');
+    barTrack.className = 'startup-bar-track';
+    const barFill = document.createElement('div');
+    barFill.className = 'startup-bar-fill';
+    barTrack.appendChild(barFill);
+
+    overlay.append(logo, barTrack);
+    document.body.appendChild(overlay);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        barFill.style.width = '100%';
+      });
+    });
+
+    setTimeout(() => {
+      barTrack.style.opacity = '0';
+      if (headerTitle) {
+        const from = logo.getBoundingClientRect();
+        const to = headerTitle.getBoundingClientRect();
+        const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+        const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+        const scale = to.width / (from.width || 1);
+        logo.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale})`;
+      }
+      overlay.classList.add('fade-out');
+      setTimeout(() => overlay.remove(), 520);
+    }, 700);
+  }
+
   function init() {
     injectStyles();
     buildAppShell();
     resetTest();
     renderHistory();
+    runStartupSequence();
 
     document.addEventListener('keydown', handleKeydown);
     window.addEventListener('resize', updateCaretPosition);
+    window.addEventListener('blur', pauseTest);
+    let mouseMoveTimer;
+    window.addEventListener('mousemove', () => {
+      if (!document.body.classList.contains('focus-locked')) return;
+      clearTimeout(mouseMoveTimer);
+      mouseMoveTimer = setTimeout(() => setFocusLocked(false), 120);
+    });
   }
 
   init();

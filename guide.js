@@ -87,8 +87,8 @@
       text-decoration: none;
       background: var(--surface);
       color: var(--accent);
-      border: 1px solid var(--accent);
-      border-radius: 2px;
+      border: 2px solid var(--accent);
+      border-radius: 0;
       padding: 0.5rem 1rem;
       font-family: var(--font);
       font-size: 0.78rem;
@@ -96,20 +96,23 @@
       letter-spacing: 0.14em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
+      box-shadow: 4px 4px 0 var(--accent);
+      transition: background 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 120ms ease;
     }
 
     .btn:hover {
       background: var(--accent);
       color: var(--bg);
-      box-shadow: 0 0 18px rgba(232, 255, 0, 0.35);
+      transform: translate(4px, 4px);
+      box-shadow: 0 0 0 var(--accent);
     }
 
     .card {
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 2px;
+      border: 2px solid var(--border);
+      border-radius: 0;
       padding: 1.75rem;
+      box-shadow: 4px 4px 0 var(--accent);
     }
 
     .section-title {
@@ -213,8 +216,43 @@
       background: var(--accent);
       color: var(--bg);
       border-color: var(--accent);
-      box-shadow: 0 0 18px rgba(232, 255, 0, 0.55);
+      box-shadow: 0 0 0 3px rgba(232, 255, 0, 0.45);
+      animation: keyPulse 1s ease-in-out infinite alternate;
       transform: translateY(-2px);
+    }
+
+    .key.flash-ok {
+      background: var(--accent) !important;
+      color: var(--bg) !important;
+    }
+
+    .key.flash-err {
+      border-color: var(--error) !important;
+      box-shadow: 0 0 0 3px var(--error);
+      animation: keyShake 220ms ease;
+    }
+
+    .key.dimmed {
+      opacity: 0.25;
+    }
+
+    @keyframes keyPulse {
+      from { box-shadow: 0 0 0 2px var(--accent); }
+      to { box-shadow: 0 0 0 5px rgba(232, 255, 0, 0.25); }
+    }
+
+    @keyframes keyShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
     }
 
     .drill-controls {
@@ -363,6 +401,27 @@
     violet: { name: 'Solar Violet', accent: '#b829ff', error: '#ff4d00', rgb: '184, 41, 255' }
   };
 
+  const GUIDE_PROGRESS_KEY = 'neotypeGuideProgress';
+
+  function loadGuideProgress() {
+    try {
+      const raw = localStorage.getItem(GUIDE_PROGRESS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function markDrillDone(key) {
+    try {
+      const p = loadGuideProgress();
+      p[key] = true;
+      localStorage.setItem(GUIDE_PROGRESS_KEY, JSON.stringify(p));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   function applySavedTheme() {
     let key = 'acid';
     try {
@@ -408,8 +467,8 @@
     const header = document.createElement('header');
     header.className = 'header';
     header.innerHTML = `
-      <h1 class="title">NeoType <span>// Speed &amp; Finger Guide</span></h1>
-      <a class="btn" href="index.html">&larr; Back to Practice</a>
+      <h1 class="title">NeoType <span>// NeoFast</span></h1>
+      <a class="btn" href="index.html">BACK TO TEST</a>
     `;
 
     const kbCard = document.createElement('section');
@@ -417,11 +476,11 @@
     kbCard.innerHTML = `
       <h2 class="section-title">Hand Placement &amp; Finger Map</h2>
       <div class="finger-legend">
-        <span class="legend-item"><span class="legend-dot" style="background:var(--f-pinky)"></span>Pinky</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--f-ring)"></span>Ring</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--f-middle)"></span>Middle</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--f-index)"></span>Index (F &amp; J bumps)</span>
-        <span class="legend-item"><span class="legend-dot" style="background:var(--f-thumb)"></span>Thumb (Space)</span>
+        <span class="legend-item" data-finger="pinky"><span class="legend-dot" style="background:var(--f-pinky)"></span>Pinky</span>
+        <span class="legend-item" data-finger="ring"><span class="legend-dot" style="background:var(--f-ring)"></span>Ring</span>
+        <span class="legend-item" data-finger="middle"><span class="legend-dot" style="background:var(--f-middle)"></span>Middle</span>
+        <span class="legend-item" data-finger="index"><span class="legend-dot" style="background:var(--f-index)"></span>Index (F &amp; J bumps)</span>
+        <span class="legend-item" data-finger="thumb"><span class="legend-dot" style="background:var(--f-thumb)"></span>Thumb (Space)</span>
       </div>
       <div id="finger-hint" style="margin-bottom:1rem;font-size:0.85rem;color:var(--accent);"></div>
     `;
@@ -435,6 +494,7 @@
         const keyEl = document.createElement('div');
         keyEl.className = 'key' + (item.k === ' ' ? ' space' : '') + (item.bump ? ' home-bump' : '');
         keyEl.dataset.finger = item.f;
+        keyEl.title = item.h;
         keyEl.textContent = item.label || item.k.toUpperCase();
         keyElements.set(item.k, { el: keyEl, hand: item.h });
         rowEl.appendChild(keyEl);
@@ -452,11 +512,13 @@
 
     const tabsEl = document.createElement('div');
     tabsEl.className = 'drill-tabs';
+    const progress = loadGuideProgress();
     Object.entries(DRILLS).forEach(([key, d]) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'tab-btn' + (key === activeDrillKey ? ' active' : '');
-      btn.textContent = d.name;
+      btn.dataset.drill = key;
+      btn.textContent = d.name + (progress[key] ? ' ✓' : '');
       btn.addEventListener('click', () => {
         activeDrillKey = key;
         tabsEl.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -513,6 +575,18 @@
     container.append(header, kbCard, drillCard, tipsCard);
     root.appendChild(container);
     fingerHintEl = document.getElementById('finger-hint');
+
+    kbCard.querySelectorAll('.legend-item[data-finger]').forEach((item) => {
+      item.addEventListener('mouseenter', () => {
+        const f = item.dataset.finger;
+        kbEl.querySelectorAll('.key').forEach((k) => {
+          k.classList.toggle('dimmed', k.dataset.finger !== f);
+        });
+      });
+      item.addEventListener('mouseleave', () => {
+        kbEl.querySelectorAll('.key').forEach((k) => k.classList.remove('dimmed'));
+      });
+    });
   }
 
   function renderDrill() {
@@ -572,11 +646,19 @@
 
     if (e.key === expected) {
       correctKeys += 1;
+      const hitEntry = keyElements.get(expected.toLowerCase());
+      if (hitEntry) {
+        hitEntry.el.classList.add('flash-ok');
+        setTimeout(() => hitEntry.el.classList.remove('flash-ok'), 150);
+      }
       spans[cursor].classList.remove('cur', 'err');
       spans[cursor].classList.add('ok');
       cursor += 1;
       if (cursor >= text.length) {
         reps += 1;
+        markDrillDone(activeDrillKey);
+        const tab = document.querySelector(`.tab-btn[data-drill="${activeDrillKey}"]`);
+        if (tab && !tab.textContent.includes('✓')) tab.textContent += ' ✓';
         cursor = 0;
         renderDrill();
         return;
@@ -585,6 +667,11 @@
       highlightExpectedKey();
     } else {
       spans[cursor].classList.add('err');
+      const expEntry = keyElements.get(expected.toLowerCase());
+      if (expEntry) {
+        expEntry.el.classList.add('flash-err');
+        setTimeout(() => expEntry.el.classList.remove('flash-err'), 250);
+      }
     }
     updateStats();
   }
