@@ -174,7 +174,7 @@
       min-width: 0;
     }
 
-    .profile-btn {
+    .btn.profile-btn {
       grid-area: profile;
       justify-self: end;
       width: 2.5rem;
