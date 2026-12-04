@@ -2052,19 +2052,56 @@
         if (!Ctx) return;
         state.audioCtx = new Ctx();
       }
-      if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
-      const now = state.audioCtx.currentTime;
-      const osc = state.audioCtx.createOscillator();
-      const gain = state.audioCtx.createGain();
-      osc.type = isCorrect ? 'triangle' : 'sawtooth';
-      osc.frequency.setValueAtTime(isCorrect ? 680 : 180, now);
-      osc.frequency.exponentialRampToValueAtTime(isCorrect ? 220 : 95, now + 0.032);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-      osc.connect(gain);
-      gain.connect(state.audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.038);
+      const ctx = state.audioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+      const duration = isCorrect ? 0.045 : 0.12;
+      const noiseBuffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+      const noiseData = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noiseData.length; i++) {
+        noiseData[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = isCorrect ? 'bandpass' : 'lowpass';
+      filter.frequency.setValueAtTime(isCorrect ? 2200 : 360, now);
+      filter.Q.value = isCorrect ? 0.8 : 0.7;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(isCorrect ? 0.045 : 0.055, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + duration);
+
+      const tone = ctx.createOscillator();
+      const toneGain = ctx.createGain();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(isCorrect ? 190 : 92, now);
+      tone.frequency.exponentialRampToValueAtTime(isCorrect ? 105 : 58, now + (isCorrect ? 0.04 : 0.1));
+      toneGain.gain.setValueAtTime(isCorrect ? 0.018 : 0.035, now);
+      toneGain.gain.exponentialRampToValueAtTime(0.001, now + (isCorrect ? 0.04 : 0.1));
+      tone.connect(toneGain);
+      toneGain.connect(ctx.destination);
+      tone.start(now);
+      tone.stop(now + (isCorrect ? 0.045 : 0.105));
+
+      if (!isCorrect) {
+        const bass = ctx.createOscillator();
+        const bassGain = ctx.createGain();
+        bass.type = 'sine';
+        bass.frequency.setValueAtTime(48, now);
+        bass.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+        bassGain.gain.setValueAtTime(0.012, now);
+        bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        bass.connect(bassGain);
+        bassGain.connect(ctx.destination);
+        bass.start(now);
+        bass.stop(now + 0.12);
+      }
     } catch {
       // Ignore audio errors
     }

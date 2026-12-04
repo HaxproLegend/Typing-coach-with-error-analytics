@@ -167,6 +167,10 @@
       user-select: none;
     }
 
+    .hidden {
+      display: none !important;
+    }
+
     .keyboard3d-panel {
       position: relative;
       margin: 0 0 1.25rem;
@@ -253,8 +257,10 @@
     }
 
     .key.flash-err {
-      border-color: var(--error) !important;
-      box-shadow: 0 0 0 3px var(--error);
+      background: #ff1f2d !important;
+      color: #fff !important;
+      border-color: #ff1f2d !important;
+      box-shadow: 0 0 0 3px #ff1f2d, 0 0 16px #ff1f2d;
       animation: keyShake 220ms ease;
     }
 
@@ -728,7 +734,7 @@
     const isCorrect = e.key === expected;
     const spans = promptEl.querySelectorAll('.d-char');
     totalKeys += 1;
-    if (guideKeyboard3d) guideKeyboard3d.pressKey(expected, isCorrect);
+    if (guideKeyboard3d) guideKeyboard3d.pressKey(e.key, isCorrect);
 
     if (isCorrect) {
       correctKeys += 1;
@@ -753,10 +759,10 @@
       highlightExpectedKey();
     } else {
       spans[cursor].classList.add('err');
-      const expEntry = keyElements.get(expected.toLowerCase());
-      if (expEntry) {
-        expEntry.el.classList.add('flash-err');
-        setTimeout(() => expEntry.el.classList.remove('flash-err'), 250);
+      const hitEntry = keyElements.get(e.key.toLowerCase());
+      if (hitEntry) {
+        hitEntry.el.classList.add('flash-err');
+        setTimeout(() => hitEntry.el.classList.remove('flash-err'), 300);
       }
     }
     updateStats();

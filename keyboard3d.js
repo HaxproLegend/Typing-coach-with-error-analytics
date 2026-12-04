@@ -7,6 +7,8 @@
     '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '<': ',',
     '>': '.', '?': '/', '~': '`'
   };
+  const PRESS_DURATION = 220;
+  const PRESS_TRAVEL = 0.18;
   const DEFAULT_LAYOUT = [
     [
       { k: '`', f: 'pinky', h: 'Left Pinky' },
@@ -106,7 +108,7 @@
     let dragStartX = 0;
     let dragStartY = 0;
     let startYaw = 0;
-    let startPitch = 42 * Math.PI / 180;
+    let startPitch = 54 * Math.PI / 180;
     let yaw = 0;
     let pitch = startPitch;
     let activeKey = null;
@@ -178,15 +180,41 @@
       const keyChar = typeof item.k === 'string' ? item.k : '';
       const widthUnits = Number(item.w) || (keyChar === ' ' ? 6.2 : 1);
       const width = widthUnits * unit - gap;
-      const geometry = new THREE.BoxGeometry(width, 0.24, 0.82);
+      const capWidth = Math.max(0.25, width - 0.12);
+      const capDepth = 0.7;
+      const capShape = new THREE.Shape();
+      capShape.moveTo(-capWidth / 2, -capDepth / 2);
+      capShape.lineTo(capWidth / 2, -capDepth / 2);
+      capShape.lineTo(capWidth / 2, capDepth / 2);
+      capShape.lineTo(-capWidth / 2, capDepth / 2);
+      capShape.closePath();
+      const geometry = new THREE.ExtrudeGeometry(capShape, {
+        depth: 0.16,
+        steps: 1,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        bevelSize: 0.035,
+        bevelThickness: 0.035
+      });
+      geometry.center();
+      geometry.rotateX(-Math.PI / 2);
       const material = new THREE.MeshStandardMaterial({
         color: new THREE.Color(theme.dim),
         emissive: new THREE.Color(theme.dim),
         emissiveIntensity: 0.08,
-        roughness: 0.58,
-        metalness: 0.12
+        roughness: 0.38,
+        metalness: 0.18
       });
       const mesh = new THREE.Mesh(geometry, material);
+      const switchHousingGeometry = new THREE.BoxGeometry(Math.min(width * 0.72, 0.76), 0.12, 0.6);
+      const switchHousingMaterial = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(theme.border),
+        roughness: 0.42,
+        metalness: 0.48
+      });
+      const switchHousing = new THREE.Mesh(switchHousingGeometry, switchHousingMaterial);
+      switchHousing.position.set(x, 0.03, z);
+      keyboard.add(switchHousing);
       const node = new THREE.Group();
       const edgeMaterial = new THREE.LineBasicMaterial({
         color: new THREE.Color(theme.accent),
@@ -204,7 +232,7 @@
         transparent: true,
         depthWrite: false
       });
-      const labelGeometry = new THREE.PlaneGeometry(Math.min(width * 0.82, 1.25), 0.34);
+      const labelGeometry = new THREE.PlaneGeometry(Math.min(width * 0.82, 1.25), 0.48);
       const label = new THREE.Mesh(labelGeometry, labelMaterial);
       label.rotation.x = -Math.PI / 2;
       label.position.y = 0.15;
@@ -225,6 +253,8 @@
         labelCanvas,
         labelTexture,
         labelMaterial,
+        switchHousing,
+        switchHousingMaterial,
         height: 0.24,
         targetHeight: 0.24,
         currentColor: new THREE.Color(theme.dim),
@@ -255,7 +285,7 @@
       });
     });
 
-    const radius = Math.max(boardWidth, boardDepth) * 1.38;
+    const radius = Math.max(boardWidth, boardDepth) * 1.15;
     function updateCamera() {
       camera.position.set(
         radius * Math.sin(yaw) * Math.cos(pitch),
@@ -297,18 +327,18 @@
         key.currentColor.lerp(key.targetColor, blend);
         if (Math.abs(key.height - key.targetHeight) > 0.005) animating = true;
         const pressProgress = key.pressUntil > time
-          ? Math.max(0, Math.min(1, (time - key.pressStarted) / 150))
+          ? Math.max(0, Math.min(1, (time - key.pressStarted) / PRESS_DURATION))
           : 1;
         let pressOffset = 0;
         let shakeOffset = 0;
         if (key.pressUntil > time) {
           if (reducedMotion) {
-            pressOffset = pressProgress < 0.7 ? 0.14 : 0;
+            pressOffset = pressProgress < 0.7 ? PRESS_TRAVEL : 0;
           } else {
             const down = pressProgress < 0.35
               ? pressProgress / 0.35
               : (1 - pressProgress) / 0.65;
-            pressOffset = down * 0.14;
+            pressOffset = down * PRESS_TRAVEL;
             if (!key.pressCorrect) shakeOffset = Math.sin(pressProgress * Math.PI * 8) * (1 - pressProgress) * 0.08;
           }
           animating = true;
@@ -322,10 +352,11 @@
 
         const color = key.currentColor.clone();
         if (key.pressUntil > time) {
-          const flashColor = new THREE.Color(key.pressCorrect ? theme.accent : theme.error);
+          const flashColor = new THREE.Color(key.pressCorrect ? theme.accent : '#ff1f2d');
           color.lerp(flashColor, reducedMotion ? 1 : 1 - pressProgress);
         }
-        if (highlightedFinger && key.finger !== highlightedFinger) color.multiplyScalar(0.28);
+        const errorPress = key.pressUntil > time && !key.pressCorrect;
+        if (highlightedFinger && key.finger !== highlightedFinger && !errorPress) color.multiplyScalar(0.28);
         key.mesh.material.color.copy(color);
         const active = activeKey === key;
         key.mesh.material.emissive.copy(active && key.activeColor ? key.activeColor : color);
@@ -353,7 +384,7 @@
       context.fillStyle = theme.text;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
-      context.font = `bold 42px ${theme.font || 'monospace'}`;
+      context.font = `bold 64px ${theme.font || 'monospace'}`;
       context.fillText(key.labelText, key.labelCanvas.width / 2, key.labelCanvas.height / 2, key.labelCanvas.width - 16);
       key.labelTexture.needsUpdate = true;
     }
@@ -407,7 +438,7 @@
     function onPointerMove(event) {
       if (dragging) {
         yaw = Math.max(-25 * Math.PI / 180, Math.min(25 * Math.PI / 180, startYaw + (event.clientX - dragStartX) * 0.004));
-        pitch = Math.max(30 * Math.PI / 180, Math.min(62 * Math.PI / 180, startPitch - (event.clientY - dragStartY) * 0.004));
+        pitch = Math.max(38 * Math.PI / 180, Math.min(70 * Math.PI / 180, startPitch - (event.clientY - dragStartY) * 0.004));
         updateCamera();
         requestRender();
       }
@@ -522,7 +553,7 @@
         if (!key) return;
         const now = performance.now();
         key.pressStarted = now;
-        key.pressUntil = now + 150;
+        key.pressUntil = now + PRESS_DURATION;
         key.pressCorrect = Boolean(isCorrect);
         requestRender();
       },
@@ -541,6 +572,7 @@
         keys.forEach((key) => {
           paintLabel(key);
           key.edgeMaterial.color.set(theme.accent);
+          key.switchHousingMaterial.color.set(theme.border);
         });
         if (mode === 'errors') applyErrorData(errors);
         else requestRender();
@@ -563,6 +595,8 @@
         keys.forEach((key) => {
           key.mesh.geometry.dispose();
           key.mesh.material.dispose();
+          key.switchHousing.geometry.dispose();
+          key.switchHousing.material.dispose();
           key.edges.geometry.dispose();
           key.edgeMaterial.dispose();
           key.label.geometry.dispose();
