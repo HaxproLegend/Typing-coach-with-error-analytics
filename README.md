@@ -11,6 +11,7 @@ A Monkeytype-inspired, brutalist-neon typing trainer built with vanilla JavaScri
   - Identifies your **Top 5 Most Mistyped Letters** per run and aggregated across all saved attempts.
 - **Per-Word Speed Graph:** Visualizes WPM for every word in your run using **Chart.js** with a theme-reactive neon gradient.
 - **Personal Best Celebrations:** Automatically detects new WPM records and triggers an animated **New Personal Best** banner.
+- **3D Keyboard Feedback:** Explore error frequency on the results keyboard and follow the next key during guide drills, with the original 2D map retained as a fallback.
 - **Time & Typing Modes:**
   - **Time Modes:** `25 Words` (scales with font size), `5s`, `10s`, `30s`, `1 min`.
   - **Typing Modes:** `Normal`, `Punctuation`, `Numbers`, `Code`.
@@ -24,6 +25,8 @@ A Monkeytype-inspired, brutalist-neon typing trainer built with vanilla JavaScri
 
 - `index.html` — Main application shell (loads Chart.js CDN and `app.js`).
 - `app.js` — All UI, brutalist-neon CSS injection, typing engine, analytics, Chart.js rendering, and `localStorage` persistence.
+- `keyboard3d.js` — Shared Three.js keyboard renderer for results error maps and guide drills.
+- `vendor/three.min.js` — Local classic-script Three.js build used by the 3D keyboard.
 - `guide.html` — Speed & Finger Guidebook shell.
 - `guide.js` — Interactive keyboard finger map, muscle-memory drills, and technique guide.
 

@@ -167,6 +167,32 @@
       user-select: none;
     }
 
+    .keyboard3d-panel {
+      position: relative;
+      margin: 0 0 1.25rem;
+      padding: 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .keyboard3d-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.65rem;
+      color: var(--dim);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .keyboard3d-canvas {
+      position: relative;
+      height: 300px;
+      overflow: hidden;
+    }
+
     .kb-row {
       display: flex;
       justify-content: center;
@@ -448,6 +474,9 @@
   let promptEl;
   let fingerHintEl;
   let statsEl;
+  let guideKeyboard3d = null;
+  let keyboard3dPanel;
+  let keyboardEl;
 
   function injectStyles() {
     const style = document.createElement('style');
@@ -487,6 +516,7 @@
 
     const kbEl = document.createElement('div');
     kbEl.className = 'keyboard';
+    keyboardEl = kbEl;
     ROWS.forEach((row) => {
       const rowEl = document.createElement('div');
       rowEl.className = 'kb-row';
@@ -501,7 +531,35 @@
       });
       kbEl.appendChild(rowEl);
     });
-    kbCard.appendChild(kbEl);
+
+    const keyboard3dPanelEl = document.createElement('div');
+    keyboard3dPanelEl.className = 'keyboard3d-panel';
+    keyboard3dPanelEl.innerHTML = `
+      <div class="keyboard3d-controls">
+        <span>3D / 2D Keyboard</span>
+        <div class="drill-tabs">
+          <button type="button" class="tab-btn active" data-keyboard-view="3d">3D</button>
+          <button type="button" class="tab-btn" data-keyboard-view="2d">2D</button>
+        </div>
+      </div>
+      <div class="keyboard3d-canvas" id="guide-keyboard-3d" role="img" aria-label="Interactive 3D keyboard"></div>
+    `;
+    keyboard3dPanel = keyboard3dPanelEl;
+    keyboard3dPanelEl.querySelectorAll('[data-keyboard-view]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (!guideKeyboard3d) return;
+        const show3d = button.dataset.keyboardView === '3d';
+        keyboard3dPanelEl.querySelectorAll('[data-keyboard-view]').forEach((toggle) => {
+          const active = toggle === button;
+          toggle.classList.toggle('active', active);
+          toggle.setAttribute('aria-pressed', String(active));
+        });
+        document.getElementById('guide-keyboard-3d').classList.toggle('hidden', !show3d);
+        keyboardEl.classList.toggle('hidden', show3d);
+        if (show3d) guideKeyboard3d.resize();
+      });
+    });
+    kbCard.append(keyboard3dPanelEl, kbEl);
 
     const drillCard = document.createElement('section');
     drillCard.className = 'card';
@@ -579,14 +637,38 @@
     kbCard.querySelectorAll('.legend-item[data-finger]').forEach((item) => {
       item.addEventListener('mouseenter', () => {
         const f = item.dataset.finger;
+        if (guideKeyboard3d) guideKeyboard3d.highlightFinger(f);
         kbEl.querySelectorAll('.key').forEach((k) => {
           k.classList.toggle('dimmed', k.dataset.finger !== f);
         });
       });
       item.addEventListener('mouseleave', () => {
+        if (guideKeyboard3d) guideKeyboard3d.highlightFinger(null);
         kbEl.querySelectorAll('.key').forEach((k) => k.classList.remove('dimmed'));
       });
     });
+  }
+
+  function mountGuideKeyboard3D() {
+    const host = document.getElementById('guide-keyboard-3d');
+    if (!host || typeof window.THREE === 'undefined' || !window.NeoKeyboard3D) {
+      keyboard3dPanel.classList.add('hidden');
+      keyboardEl.classList.remove('hidden');
+      return;
+    }
+    guideKeyboard3d = window.NeoKeyboard3D.mount(host, {
+      mode: 'guide',
+      layout: ROWS,
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    });
+    if (!guideKeyboard3d) {
+      keyboard3dPanel.classList.add('hidden');
+      keyboardEl.classList.remove('hidden');
+      return;
+    }
+    keyboardEl.classList.add('hidden');
+    keyboard3dPanel.querySelector('[data-keyboard-view="3d"]').setAttribute('aria-pressed', 'true');
+    keyboard3dPanel.querySelector('[data-keyboard-view="2d"]').setAttribute('aria-pressed', 'false');
   }
 
   function renderDrill() {
@@ -610,6 +692,7 @@
     const entry = keyElements.get(expected.toLowerCase());
     if (entry) {
       entry.el.classList.add('active');
+      if (guideKeyboard3d) guideKeyboard3d.setActiveKey(expected, entry.el.dataset.finger);
       fingerHintEl.textContent = `Next key: "${expected === ' ' ? 'SPACE' : expected.toUpperCase()}" → Use ${entry.hand}`;
     }
   }
@@ -630,6 +713,7 @@
     startTime = null;
     correctKeys = 0;
     totalKeys = 0;
+    if (guideKeyboard3d) guideKeyboard3d.setActiveKey(null, null);
     renderDrill();
   }
 
@@ -641,10 +725,12 @@
     if (!startTime) startTime = performance.now();
     const text = DRILLS[activeDrillKey].text;
     const expected = text[cursor];
+    const isCorrect = e.key === expected;
     const spans = promptEl.querySelectorAll('.d-char');
     totalKeys += 1;
+    if (guideKeyboard3d) guideKeyboard3d.pressKey(expected, isCorrect);
 
-    if (e.key === expected) {
+    if (isCorrect) {
       correctKeys += 1;
       const hitEntry = keyElements.get(expected.toLowerCase());
       if (hitEntry) {
@@ -679,6 +765,13 @@
   applySavedTheme();
   injectStyles();
   buildPage();
+  mountGuideKeyboard3D();
   renderDrill();
   document.addEventListener('keydown', handleKeydown);
+  window.addEventListener('pagehide', () => {
+    if (guideKeyboard3d) {
+      guideKeyboard3d.dispose();
+      guideKeyboard3d = null;
+    }
+  });
 })();

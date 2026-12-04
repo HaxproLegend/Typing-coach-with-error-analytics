@@ -182,6 +182,11 @@
       padding: 0;
     }
 
+    .profile-btn svg {
+      width: 28px;
+      height: 28px;
+    }
+
     .controls .theme-select {
       flex: 1 1 0;
       min-width: 0;
@@ -244,6 +249,23 @@
       color: var(--bg);
       transform: translate(4px, 4px);
       box-shadow: 0 0 0 var(--accent);
+    }
+
+    .btn.guidebook-btn {
+      --guidebook-accent: var(--error);
+      border-color: var(--guidebook-accent);
+      color: var(--guidebook-accent);
+      box-shadow: 4px 4px 0 var(--guidebook-accent);
+    }
+
+    .btn.guidebook-btn:hover {
+      background: var(--guidebook-accent);
+      color: var(--bg);
+      box-shadow: 0 0 0 var(--guidebook-accent);
+    }
+
+    body.light-mode:not(.frutiger-aero):not(.night-glass) .guidebook-btn {
+      --guidebook-accent: var(--accent-text);
     }
 
     .btn:active {
@@ -368,6 +390,44 @@
       border-radius: 2px;
       height: 210px;
       position: relative;
+    }
+
+    .error-map-card {
+      margin: 1.5rem 0;
+      padding: 1rem;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: 4px 4px 0 var(--border);
+    }
+
+    .error-map-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .error-map-toggle {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .error-map-toggle .btn {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.68rem;
+    }
+
+    .error-map-toggle .active {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    .error-map-canvas {
+      position: relative;
+      height: 320px;
+      min-height: 320px;
+      overflow: hidden;
     }
 
     .timer-display {
@@ -1373,7 +1433,8 @@
       fontSize: 'medium',
       showLiveWpm: true,
       sparks: true,
-      sound: true
+      sound: true,
+      ghostCaret: false
     }
   };
 
@@ -1391,6 +1452,10 @@
   let settingsEl;
   let resultsEl;
   let historyEl;
+  let kb3d = null;
+  let runErrorMap = {};
+  let allTimeErrorMap = {};
+  let errorMapMode = 'run';
 
   function injectStyles() {
     const style = document.createElement('style');
@@ -1400,7 +1465,7 @@
 
   const SUN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
   const MOON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-  const USER_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+  const USER_SVG = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
 
   function getCurrentUser() {
     try {
@@ -1515,7 +1580,7 @@
 
     const guideLink = document.createElement('a');
     guideLink.href = 'guide.html';
-    guideLink.className = 'btn';
+    guideLink.className = 'btn guidebook-btn';
     guideLink.style.textDecoration = 'none';
     guideLink.textContent = 'Guidebook';
 
@@ -1523,8 +1588,11 @@
     settingsBtn.type = 'button';
     settingsBtn.className = 'btn';
     settingsBtn.textContent = 'Settings';
+    settingsBtn.setAttribute('aria-controls', 'settings-panel');
+    settingsBtn.setAttribute('aria-expanded', 'true');
     settingsBtn.addEventListener('click', () => {
       settingsEl.classList.toggle('hidden');
+      settingsBtn.setAttribute('aria-expanded', String(!settingsEl.classList.contains('hidden')));
       settingsBtn.blur();
     });
 
@@ -1558,7 +1626,8 @@
     header.append(title, profileBtn, controls);
 
     settingsEl = document.createElement('section');
-    settingsEl.className = 'glass-card settings-panel hidden';
+    settingsEl.className = 'glass-card settings-panel';
+    settingsEl.id = 'settings-panel';
     buildSettingsPanel();
 
     const liveHudEl = document.createElement('section');
@@ -1668,7 +1737,10 @@
       loadSettings();
       applySettings();
       applyTheme(loadTheme());
+      const resultsWereVisible = resultsEl && !resultsEl.classList.contains('hidden');
+      disposeResultsKeyboard();
       renderHistory();
+      if (resultsWereVisible) mountResultsKeyboard();
       close();
     };
 
@@ -1781,6 +1853,10 @@
         ['line', 'Line'],
         ['block', 'Block'],
         ['underline', 'Underline']
+      ]),
+      makeSelect('Ghost Caret', 'ghostCaret', [
+        ['false', 'Off'],
+        ['true', 'On']
       ]),
       makeSelect('Font Size', 'fontSize', [
         ['small', 'Small'],
@@ -2047,6 +2123,7 @@
 
   function startGhostReplay() {
     stopGhostReplay();
+    if (!state.settings.ghostCaret) return;
     try {
       const raw = localStorage.getItem(getUserKey(PB_GHOST_KEY));
       state.ghostDeltas = raw ? JSON.parse(raw) : [];
@@ -2088,7 +2165,7 @@
   }
 
   function resumeGhostReplay() {
-    if (state.ghostDeltas.length === 0 || state.ghostCursor >= state.charNodes.length) {
+    if (!state.settings.ghostCaret || state.ghostDeltas.length === 0 || state.ghostCursor >= state.charNodes.length) {
       return;
     }
     ghostCaretEl.classList.remove('hidden');
@@ -2317,6 +2394,7 @@
       ds.backgroundColor = grad;
       state.chartInstance.update();
     }
+    if (kb3d) kb3d.refreshTheme();
   }
 
   function pulseStage(isCorrect) {
@@ -2646,12 +2724,70 @@
     }
 
     saveAttempt(attempt);
-    renderResults(attempt, isNewPb, wordSpeeds);
     renderHistory();
+    renderResults(attempt, isNewPb, wordSpeeds);
     historyEl.classList.remove('hidden');
   }
 
+  function disposeResultsKeyboard() {
+    if (!kb3d) return;
+    kb3d.dispose();
+    kb3d = null;
+  }
+
+  function updateResultsKeyboard() {
+    if (!kb3d) return;
+    const errors = errorMapMode === 'all' ? allTimeErrorMap : runErrorMap;
+    const label = errorMapMode === 'all' ? 'ALL TIME' : 'THIS RUN';
+    const host = document.getElementById('results-keyboard-3d');
+    kb3d.setErrorData(errors, label);
+    if (host) {
+      const topErrors = getTopErrors(errors, 3);
+      host.setAttribute(
+        'aria-label',
+        topErrors.length
+          ? `${label}: ${topErrors.map(([key, count]) => `${formatErrorChar(key)} ${count} errors`).join(', ')}`
+          : errorMapMode === 'all' ? 'No errors all time' : 'No errors this run'
+      );
+    }
+  }
+
+  function mountResultsKeyboard() {
+    const card = document.getElementById('error-map-card');
+    const host = document.getElementById('results-keyboard-3d');
+    if (!card || !host) return;
+    if (typeof window.THREE === 'undefined' || !window.NeoKeyboard3D) {
+      card.remove();
+      return;
+    }
+
+    kb3d = window.NeoKeyboard3D.mount(host, {
+      mode: 'errors',
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    });
+    if (!kb3d) {
+      card.remove();
+      return;
+    }
+
+    card.querySelectorAll('[data-error-map-mode]').forEach((button) => {
+      button.addEventListener('click', () => {
+        errorMapMode = button.dataset.errorMapMode;
+        card.querySelectorAll('[data-error-map-mode]').forEach((toggle) => {
+          const active = toggle === button;
+          toggle.classList.toggle('active', active);
+          toggle.setAttribute('aria-pressed', String(active));
+        });
+        updateResultsKeyboard();
+      });
+    });
+    updateResultsKeyboard();
+  }
+
   function renderResults(attempt, isNewPb = false, wordSpeeds = []) {
+    disposeResultsKeyboard();
+    runErrorMap = attempt.errorsByChar || {};
+    errorMapMode = 'run';
     const topErrors = getTopErrors(attempt.errorsByChar, 5);
     const errorsHtml = topErrors.length > 0
       ? `<div class="error-chips">${topErrors.map(([ch, count]) =>
@@ -2743,6 +2879,18 @@
           <h2 class="section-title">Most Mistyped Letters</h2>
           ${errorsHtml}
         </div>
+      </div>
+      <section class="glass-card error-map-card" id="error-map-card">
+        <div class="error-map-header">
+          <h2 class="section-title" style="margin:0;">3D // ERROR MAP</h2>
+          <div class="error-map-toggle" role="group" aria-label="Error map data">
+            <button type="button" class="btn active" data-error-map-mode="run" aria-pressed="true">THIS RUN</button>
+            <button type="button" class="btn" data-error-map-mode="all" aria-pressed="false">ALL TIME</button>
+          </div>
+        </div>
+        <div class="error-map-canvas" id="results-keyboard-3d" role="img" aria-label="No errors this run"></div>
+      </section>
+      <div class="analytics-grid">
         <div>
           <h2 class="section-title">Slowest Keys</h2>
           ${slowKeysHtml}
@@ -2764,20 +2912,21 @@
     if (wordSpeeds.length > 0) {
       renderWordSpeedChart(wordSpeeds);
     }
+    mountResultsKeyboard();
   }
 
   function renderHistory() {
     const attempts = loadAttempts();
     const recent = attempts.slice(-10).reverse();
 
-    const overallErrors = {};
+    allTimeErrorMap = {};
     attempts.forEach((att) => {
       if (!att || typeof att.errorsByChar !== 'object' || !att.errorsByChar) return;
       Object.entries(att.errorsByChar).forEach(([ch, count]) => {
-        overallErrors[ch] = (overallErrors[ch] || 0) + count;
+        allTimeErrorMap[ch] = (allTimeErrorMap[ch] || 0) + count;
       });
     });
-    const topOverall = getTopErrors(overallErrors, 5);
+    const topOverall = getTopErrors(allTimeErrorMap, 5);
 
     const headerHtml = `
       <div class="history-header">
@@ -2836,6 +2985,7 @@
         if (window.confirm('Clear all saved typing attempts?')) {
           clearAttempts();
           renderHistory();
+          updateResultsKeyboard();
         }
       });
     }
@@ -2960,6 +3110,7 @@
     state.cursor += 1;
     updateWordViewClasses();
     updateCaretPosition();
+    if (kb3d) kb3d.refreshTheme();
 
     if (state.startTime) {
       const mins = (performance.now() - state.startTime) / 60000;
@@ -2981,6 +3132,7 @@
   }
 
   function resetTest() {
+    disposeResultsKeyboard();
     if (state.timerInterval) {
       clearInterval(state.timerInterval);
       state.timerInterval = null;
@@ -3091,6 +3243,7 @@
 
     document.addEventListener('keydown', handleKeydown);
     window.addEventListener('resize', updateCaretPosition);
+    window.addEventListener('pagehide', disposeResultsKeyboard);
     window.addEventListener('blur', pauseTest);
     let mouseMoveTimer;
     window.addEventListener('mousemove', () => {
