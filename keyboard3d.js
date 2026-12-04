@@ -111,6 +111,7 @@
     let startPitch = 54 * Math.PI / 180;
     let yaw = 0;
     let pitch = startPitch;
+    let zoom = 1;
     let activeKey = null;
     let highlightedFinger = null;
     let errors = {};
@@ -123,7 +124,8 @@
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
-    renderer.domElement.setAttribute('aria-hidden', 'true');
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.setAttribute('aria-label', '3D keyboard. Use plus to zoom in, minus to zoom out, and zero to reset zoom.');
     containerEl.appendChild(renderer.domElement);
 
     tooltip.style.position = 'absolute';
@@ -141,6 +143,22 @@
     tooltip.style.letterSpacing = '0.04em';
     tooltip.style.whiteSpace = 'nowrap';
     containerEl.appendChild(tooltip);
+
+    const zoomHint = document.createElement('div');
+    zoomHint.textContent = 'TAB/CLICK | + IN / - OUT | 0 RESET ZOOM';
+    zoomHint.style.position = 'absolute';
+    zoomHint.style.right = '0.4rem';
+    zoomHint.style.bottom = '0.35rem';
+    zoomHint.style.zIndex = '1';
+    zoomHint.style.pointerEvents = 'none';
+    zoomHint.style.padding = '0.2rem 0.35rem';
+    zoomHint.style.background = 'var(--surface)';
+    zoomHint.style.color = 'var(--dim)';
+    zoomHint.style.fontFamily = 'var(--font)';
+    zoomHint.style.fontSize = '0.58rem';
+    zoomHint.style.letterSpacing = '0.04em';
+    zoomHint.style.opacity = '0.9';
+    containerEl.appendChild(zoomHint);
 
     scene.add(keyboard);
     const ambientLight = new THREE.AmbientLight(new THREE.Color(theme.text), 1.15);
@@ -287,10 +305,12 @@
 
     const radius = Math.max(boardWidth, boardDepth) * 1.15;
     function updateCamera() {
+      const aspectZoom = Math.min(1.3, Math.max(1, camera.aspect / 1.6));
+      const viewRadius = radius / (zoom * aspectZoom);
       camera.position.set(
-        radius * Math.sin(yaw) * Math.cos(pitch),
-        radius * Math.sin(pitch),
-        radius * Math.cos(yaw) * Math.cos(pitch)
+        viewRadius * Math.sin(yaw) * Math.cos(pitch),
+        viewRadius * Math.sin(pitch),
+        viewRadius * Math.cos(yaw) * Math.cos(pitch)
       );
       camera.lookAt(0, 0, 0);
     }
@@ -302,6 +322,7 @@
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      updateCamera();
       requestRender();
     }
 
@@ -426,6 +447,7 @@
 
     function onPointerDown(event) {
       dragging = true;
+      renderer.domElement.focus({ preventScroll: true });
       dragStartX = event.clientX;
       dragStartY = event.clientY;
       startYaw = yaw;
@@ -458,6 +480,24 @@
     function resetView() {
       yaw = 0;
       pitch = startPitch;
+      zoom = 1;
+      updateCamera();
+      requestRender();
+    }
+
+    function onZoomKeyDown(event) {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.key === '+' || event.key === '=') {
+        zoom = Math.min(1.8, zoom * 1.1);
+      } else if (event.key === '-' || event.key === '_') {
+        zoom = Math.max(0.7, zoom / 1.1);
+      } else if (event.key === '0') {
+        zoom = 1;
+      } else {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
       updateCamera();
       requestRender();
     }
@@ -478,6 +518,7 @@
     renderer.domElement.addEventListener('pointercancel', onPointerUp);
     renderer.domElement.addEventListener('pointerleave', onPointerLeave);
     renderer.domElement.addEventListener('dblclick', resetView);
+    renderer.domElement.addEventListener('keydown', onZoomKeyDown);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     const resizeObserver = typeof ResizeObserver === 'undefined'
@@ -591,6 +632,7 @@
         renderer.domElement.removeEventListener('pointercancel', onPointerUp);
         renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
         renderer.domElement.removeEventListener('dblclick', resetView);
+        renderer.domElement.removeEventListener('keydown', onZoomKeyDown);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         keys.forEach((key) => {
           key.mesh.geometry.dispose();
@@ -610,6 +652,7 @@
         renderer.dispose();
         renderer.domElement.remove();
         tooltip.remove();
+        zoomHint.remove();
       }
     };
   }

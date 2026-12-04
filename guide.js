@@ -261,6 +261,7 @@
       color: #fff !important;
       border-color: #ff1f2d !important;
       box-shadow: 0 0 0 3px #ff1f2d, 0 0 16px #ff1f2d;
+      transition: none !important;
       animation: keyShake 220ms ease;
     }
 
