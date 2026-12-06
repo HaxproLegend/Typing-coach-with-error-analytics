@@ -24,6 +24,27 @@
     'art', 'war', 'party', 'result', 'change', 'morning', 'reason', 'girl', 'guy', 'moment'
   ];
 
+  const LONG_WORDS = [
+    'accommodate', 'acknowledgment', 'algorithmic', 'ambiguous', 'anemometer',
+    'anxiously', 'apparently', 'artificial', 'asynchronous', 'benevolent',
+    'bioluminescence', 'bureaucracy', 'calculation', 'characteristic', 'circumstance',
+    'conscientious', 'consequence', 'contemporary', 'cryptography', 'decomposition',
+    'definitely', 'deteriorate', 'development', 'diligently', 'discrepancy',
+    'electrolyte', 'entrepreneur', 'environment', 'exaggeration', 'extraordinary',
+    'fluorescent', 'fundamental', 'handwriting', 'hierarchy', 'immediately',
+    'inconvenient', 'independent', 'infrastructure', 'intelligence', 'intermittent',
+    'juxtaposition', 'knowledgeable', 'labyrinthine', 'maintenance', 'metamorphosis',
+    'miscellaneous', 'multiplication', 'nevertheless', 'observation', 'occasionally',
+    'onomatopoeia', 'opportunity', 'parallelism', 'particularly', 'perseverance',
+    'philosophical', 'photosynthesis', 'preliminary', 'privilege', 'pronunciation',
+    'psychological', 'questionnaire', 'recommendation', 'refrigerator', 'responsibility',
+    'rhythmically', 'satisfactory', 'simultaneous', 'specifically', 'specificity',
+    'substantially', 'temperature', 'thoroughly', 'transformation', 'unbelievable',
+    'unpredictable', 'unnecessary', 'vocabulary', 'wonderfully', 'xylophone',
+    'zealousness', 'compartmentalize', 'extraterrestrial', 'magnetosphere',
+    'congratulations', 'circumference', 'concentration'
+  ];
+
   const CODE_WORDS = [
     'const', 'let', 'return', 'async', 'await', 'function', 'import', 'export',
     'if', 'else', 'for', 'while', 'switch', 'case', 'break', 'true', 'false',
@@ -40,6 +61,13 @@
   const PB_GHOST_KEY = 'neoTypePbGhost';
   const DAILY_STREAK_KEY = 'neoTypeDailyStreak';
   const PASSAGE_WORD_COUNT = 25;
+  const TYPING_SOUND_OPTIONS = [
+    ['mechanical', 'Mechanical (Full)'],
+    ['classic', 'Classic'],
+    ['soft', 'Soft Tap'],
+    ['arcade', 'Arcade'],
+    ['typewriter', 'Typewriter']
+  ];
 
   const THEMES = {
     acid: { name: 'Acid Yellow', accent: '#e8ff00', lightAccent: '#5a6300', error: '#ff4d00', rgb: '232, 255, 0' },
@@ -244,6 +272,41 @@
       transition: background 150ms ease, color 150ms ease, transform 120ms ease, box-shadow 120ms ease;
     }
 
+    :where(button:not(:disabled), a[href], select, [role="button"], input[type="button"], input[type="submit"]) {
+      cursor: pointer;
+    }
+
+    :where(button:not(:disabled), a[href], select, [role="button"], input[type="button"], input[type="submit"]):hover {
+      filter: drop-shadow(0 0 7px var(--accent));
+    }
+
+    .pointer-glow {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 10001;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--accent), inset 0 0 6px var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.7);
+      transition: opacity 120ms ease, transform 120ms ease;
+    }
+
+    .pointer-glow.active {
+      opacity: 0.9;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      .pointer-glow {
+        display: none;
+      }
+    }
+
     .btn:hover {
       background: var(--accent);
       color: var(--bg);
@@ -302,6 +365,19 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
+    }
+
+    .mobile-typing-input {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      font-size: 16px;
+      pointer-events: none;
     }
 
     .typing-stage.pulse-ok {
@@ -1193,18 +1269,6 @@
       position: relative;
     }
 
-    .word.has-error::after {
-      content: '✕';
-      position: absolute;
-      top: -0.55em;
-      right: -0.35em;
-      font-size: 0.52em;
-      font-weight: 700;
-      color: var(--error);
-      text-shadow: 0 0 6px rgba(255, 77, 0, 0.55);
-      pointer-events: none;
-    }
-
     .char {
       color: var(--dim);
       transition: color 150ms ease, text-shadow 150ms ease;
@@ -1216,11 +1280,27 @@
     }
 
     .char.incorrect {
+      position: relative;
+      display: inline-block;
       color: var(--error);
       text-shadow: 0 0 8px rgba(255, 77, 0, 0.4);
       text-decoration: underline;
       text-decoration-color: rgba(255, 77, 0, 0.7);
       text-underline-offset: 4px;
+    }
+
+    .char.incorrect::after {
+      content: '✕';
+      position: absolute;
+      top: -0.75em;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.52em;
+      line-height: 1;
+      font-weight: 700;
+      color: var(--error);
+      text-shadow: 0 0 6px rgba(255, 77, 0, 0.55);
+      pointer-events: none;
     }
 
     .caret {
@@ -1319,6 +1399,19 @@
       font-size: 0.85rem;
     }
 
+    .profile-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .profile-auth-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
     .history-list th,
     .history-list td {
       text-align: left;
@@ -1377,15 +1470,71 @@
       }
     }
 
+    @media (max-width: 720px), (pointer: coarse) {
+      .mobile-typing-input {
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+        opacity: 0.01;
+        pointer-events: auto;
+        appearance: none;
+        background: transparent;
+        color: transparent;
+        caret-color: transparent;
+        outline: none;
+      }
+
+      body.focus-locked .header,
+      body.focus-locked .settings-panel {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+
     @media (max-width: 520px) {
       .container {
         padding: 1.25rem 0.9rem 2.5rem;
+      }
+      .controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .controls .hint {
+        grid-column: 1 / -1;
       }
       .glass-card {
         padding: 1.25rem;
       }
       .typing-stage {
         padding: 1.5rem 1rem;
+        min-height: 190px;
+      }
+      .profile-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .settings-panel {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .profile-auth-actions {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .profile-auth-actions .btn {
+        min-width: 0;
+        padding: 0.45rem 0.25rem;
+        font-size: 0.62rem;
+        letter-spacing: 0.07em;
+      }
+      .settings-panel {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+        padding: 1rem;
+      }
+      .passage {
+        font-size: clamp(1.1rem, 5vw, 1.4rem);
       }
       .history-list th:nth-child(1),
       .history-list td:nth-child(1) {
@@ -1434,11 +1583,13 @@
       showLiveWpm: true,
       sparks: true,
       sound: true,
+      typingSound: 'mechanical',
       ghostCaret: false
     }
   };
 
   let passageEl;
+  let mobileTypingInputEl;
   let caretEl;
   let ghostCaretEl;
   let pauseOverlayEl;
@@ -1475,6 +1626,33 @@
     }
   }
 
+  function getCommandShortcutLabel() {
+    const platform = navigator.userAgentData?.platform || navigator.platform || '';
+    return /mac|ipad/i.test(platform) ? 'Cmd+K' : 'Ctrl+K';
+  }
+
+  function initializePointerGlow() {
+    const pointerGlow = document.createElement('div');
+    pointerGlow.className = 'pointer-glow';
+    pointerGlow.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(pointerGlow);
+
+    const clickableSelector = 'button:not(:disabled), a[href], select, [role="button"], input[type="button"], input[type="submit"]';
+    document.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'mouse') {
+        pointerGlow.classList.remove('active');
+        return;
+      }
+
+      pointerGlow.style.left = `${event.clientX}px`;
+      pointerGlow.style.top = `${event.clientY}px`;
+      const target = event.target instanceof Element ? event.target.closest(clickableSelector) : null;
+      pointerGlow.classList.toggle('active', Boolean(target));
+    });
+
+    window.addEventListener('blur', () => pointerGlow.classList.remove('active'));
+  }
+
   function getUserKey(base) {
     const u = getCurrentUser();
     return u ? `${base}_${u}` : base;
@@ -1500,9 +1678,10 @@
     const controls = document.createElement('div');
     controls.className = 'controls';
 
+    const isMobileViewport = window.matchMedia('(pointer: coarse), (max-width: 720px)').matches;
     const hint = document.createElement('span');
     hint.className = 'hint';
-    hint.innerHTML = '<kbd>Tab</kbd> to restart';
+    hint.innerHTML = isMobileViewport ? 'Tap passage to type' : '<kbd>Tab</kbd> to restart';
 
     const timeSelect = document.createElement('select');
     timeSelect.className = 'theme-select';
@@ -1530,6 +1709,7 @@
     modeSelect.setAttribute('aria-label', 'Select typing mode');
     [
       ['normal', 'Normal'],
+      ['long-words', 'Long & Difficult'],
       ['punctuation', 'Punctuation'],
       ['case-sensitive', 'Case Sensitive'],
       ['numbers', 'Numbers'],
@@ -1589,7 +1769,7 @@
     settingsBtn.className = 'btn';
     settingsBtn.textContent = 'Settings';
     settingsBtn.setAttribute('aria-controls', 'settings-panel');
-    settingsBtn.setAttribute('aria-expanded', 'true');
+    settingsBtn.setAttribute('aria-expanded', String(!isMobileViewport));
     settingsBtn.addEventListener('click', () => {
       settingsEl.classList.toggle('hidden');
       settingsBtn.setAttribute('aria-expanded', String(!settingsEl.classList.contains('hidden')));
@@ -1626,7 +1806,7 @@
     header.append(title, profileBtn, controls);
 
     settingsEl = document.createElement('section');
-    settingsEl.className = 'glass-card settings-panel';
+    settingsEl.className = `glass-card settings-panel${isMobileViewport ? ' hidden' : ''}`;
     settingsEl.id = 'settings-panel';
     buildSettingsPanel();
 
@@ -1634,7 +1814,7 @@
     liveHudEl.className = 'glass-card live-hud';
     liveHudEl.innerHTML = `
       <span class="live-hud-item">Time: <strong id="hud-time">--</strong></span>
-      <span class="live-hud-item">WPM: <strong id="hud-wpm">0</strong></span>
+      <span class="live-hud-item">WPM: <strong id="hud-wpm">--</strong></span>
       <span class="live-hud-item">Avg WPM: <strong id="hud-avg-wpm">0</strong></span>
       <span class="live-hud-item">Accuracy: <strong id="hud-acc">100%</strong></span>
     `;
@@ -1662,7 +1842,23 @@
     pauseOverlayEl.textContent = 'CLICK OR PRESS ANY KEY TO RESUME';
     pauseOverlayEl.addEventListener('click', () => resumeTest());
 
-    typingStageEl.append(timerEl, liveWpmEl, passageEl, ghostCaretEl, caretEl, pauseOverlayEl);
+    mobileTypingInputEl = document.createElement('input');
+    mobileTypingInputEl.type = 'text';
+    mobileTypingInputEl.className = 'mobile-typing-input';
+    mobileTypingInputEl.setAttribute('aria-label', 'Typing input');
+    mobileTypingInputEl.setAttribute('autocomplete', 'off');
+    mobileTypingInputEl.setAttribute('autocapitalize', 'off');
+    mobileTypingInputEl.setAttribute('autocorrect', 'off');
+    mobileTypingInputEl.setAttribute('spellcheck', 'false');
+    mobileTypingInputEl.setAttribute('inputmode', 'text');
+    mobileTypingInputEl.addEventListener('input', handleMobileTypingInput);
+    typingStageEl.addEventListener('pointerdown', () => {
+      if (window.matchMedia('(pointer: coarse), (max-width: 720px)').matches) {
+        mobileTypingInputEl.focus({ preventScroll: true });
+      }
+    });
+
+    typingStageEl.append(timerEl, liveWpmEl, passageEl, ghostCaretEl, caretEl, pauseOverlayEl, mobileTypingInputEl);
 
     resultsEl = document.createElement('section');
     resultsEl.className = 'glass-card hidden';
@@ -1673,7 +1869,7 @@
 
     const footerHintEl = document.createElement('footer');
     footerHintEl.className = 'footer-hint';
-    footerHintEl.innerHTML = 'Ctrl+K Command Palette &nbsp;•&nbsp; ? Shortcuts &nbsp;•&nbsp; Tab Restart';
+    footerHintEl.innerHTML = `${getCommandShortcutLabel()} Command Palette &nbsp;•&nbsp; ? Shortcuts &nbsp;•&nbsp; Tab Restart`;
 
     container.append(header, settingsEl, liveHudEl, typingStageEl, resultsEl, historyEl, footerHintEl);
     app.appendChild(container);
@@ -1698,11 +1894,13 @@
       <h2 class="section-title" style="margin:0;">User Profile</h2>
       <p class="empty-state" style="margin:0;">Signed in as: <strong style="color:var(--accent);">${curUser || 'Guest'}</strong></p>
       <input type="text" class="profile-input" id="profile-username-input" placeholder="Enter username..." value="${curUser}" maxlength="24" />
-      <div style="display:flex;gap:0.5rem;justify-content:flex-end;flex-wrap:wrap;">
+      <div class="profile-actions">
         ${curUser ? '<button type="button" class="btn btn-danger" id="profile-logout-btn">Log Out</button>' : ''}
         <button type="button" class="btn" id="profile-close-btn">Cancel</button>
-        <button type="button" class="btn" id="profile-signup-btn">Sign Up</button>
-        <button type="button" class="btn" id="profile-save-btn">Sign In</button>
+        <div class="profile-auth-actions">
+          <button type="button" class="btn" id="profile-signup-btn">Sign Up</button>
+          <button type="button" class="btn" id="profile-save-btn">Sign In</button>
+        </div>
       </div>
     `;
 
@@ -1770,6 +1968,9 @@
       }
     } catch {
       // Ignore storage errors
+    }
+    if (!TYPING_SOUND_OPTIONS.some(([value]) => value === state.settings.typingSound)) {
+      state.settings.typingSound = 'mechanical';
     }
   }
 
@@ -1874,7 +2075,8 @@
       makeSelect('Key Sounds', 'sound', [
         ['true', 'On'],
         ['false', 'Off']
-      ])
+      ]),
+      makeSelect('Typing Sound', 'typingSound', TYPING_SOUND_OPTIONS)
     );
   }
 
@@ -1975,6 +2177,8 @@
         selected.push(weakPool[Math.floor(rng() * weakPool.length)]);
       } else if (state.typingMode === 'weak-keys' && weakKeyPool.length > 0) {
         selected.push(weakKeyPool[Math.floor(rng() * weakKeyPool.length)]);
+      } else if (state.typingMode === 'long-words') {
+        selected.push(LONG_WORDS[Math.floor(rng() * LONG_WORDS.length)]);
       } else if (state.typingMode === 'code') {
         selected.push(CODE_WORDS[Math.floor(rng() * CODE_WORDS.length)]);
       } else if (state.typingMode === 'numbers' && rng() < 0.35) {
@@ -2044,6 +2248,53 @@
     updateCaretPosition();
   }
 
+  function playTone(ctx, now, type, startFrequency, endFrequency, duration, volume) {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(startFrequency, now);
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, now + duration);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.005);
+  }
+
+  function playCorrectKeySound(ctx, now) {
+    switch (state.settings.typingSound) {
+      case 'classic': {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.032);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.038);
+        break;
+      }
+      case 'soft':
+        playTone(ctx, now, 'sine', 540, 340, 0.065, 0.04);
+        break;
+      case 'arcade':
+        playTone(ctx, now, 'square', 820, 480, 0.045, 0.032);
+        playTone(ctx, now, 'triangle', 520, 310, 0.07, 0.026);
+        break;
+      case 'typewriter':
+        playTone(ctx, now, 'square', 1350, 520, 0.025, 0.03);
+        playTone(ctx, now, 'triangle', 260, 145, 0.075, 0.052);
+        break;
+      default:
+        playTone(ctx, now, 'triangle', 390, 155, 0.085, 0.085);
+        playTone(ctx, now, 'sine', 125, 82, 0.1, 0.028);
+    }
+  }
+
   function playKeyClick(isCorrect) {
     if (!state.settings.sound) return;
     try {
@@ -2055,53 +2306,34 @@
       const ctx = state.audioCtx;
       if (ctx.state === 'suspended') ctx.resume();
       const now = ctx.currentTime;
-      const duration = isCorrect ? 0.045 : 0.12;
-      const noiseBuffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
-      const noiseData = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < noiseData.length; i++) {
-        noiseData[i] = Math.random() * 2 - 1;
+      if (isCorrect) {
+        playCorrectKeySound(ctx, now);
+        return;
       }
 
-      const noise = ctx.createBufferSource();
-      noise.buffer = noiseBuffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = isCorrect ? 'bandpass' : 'lowpass';
-      filter.frequency.setValueAtTime(isCorrect ? 2200 : 360, now);
-      filter.Q.value = isCorrect ? 0.8 : 0.7;
-      const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(isCorrect ? 0.045 : 0.055, now);
-      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      noise.connect(filter);
-      filter.connect(noiseGain);
-      noiseGain.connect(ctx.destination);
-      noise.start(now);
-      noise.stop(now + duration);
+      const beep = ctx.createOscillator();
+      const beepGain = ctx.createGain();
+      beep.type = 'square';
+      beep.frequency.setValueAtTime(150, now);
+      beep.frequency.exponentialRampToValueAtTime(68, now + 0.11);
+      beepGain.gain.setValueAtTime(0.045, now);
+      beepGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      beep.connect(beepGain);
+      beepGain.connect(ctx.destination);
+      beep.start(now);
+      beep.stop(now + 0.12);
 
-      const tone = ctx.createOscillator();
-      const toneGain = ctx.createGain();
-      tone.type = 'triangle';
-      tone.frequency.setValueAtTime(isCorrect ? 190 : 92, now);
-      tone.frequency.exponentialRampToValueAtTime(isCorrect ? 105 : 58, now + (isCorrect ? 0.04 : 0.1));
-      toneGain.gain.setValueAtTime(isCorrect ? 0.018 : 0.035, now);
-      toneGain.gain.exponentialRampToValueAtTime(0.001, now + (isCorrect ? 0.04 : 0.1));
-      tone.connect(toneGain);
-      toneGain.connect(ctx.destination);
-      tone.start(now);
-      tone.stop(now + (isCorrect ? 0.045 : 0.105));
-
-      if (!isCorrect) {
-        const bass = ctx.createOscillator();
-        const bassGain = ctx.createGain();
-        bass.type = 'sine';
-        bass.frequency.setValueAtTime(48, now);
-        bass.frequency.exponentialRampToValueAtTime(38, now + 0.11);
-        bassGain.gain.setValueAtTime(0.012, now);
-        bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        bass.connect(bassGain);
-        bassGain.connect(ctx.destination);
-        bass.start(now);
-        bass.stop(now + 0.12);
-      }
+      const bass = ctx.createOscillator();
+      const bassGain = ctx.createGain();
+      bass.type = 'sine';
+      bass.frequency.setValueAtTime(52, now);
+      bass.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+      bassGain.gain.setValueAtTime(0.012, now);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      bass.connect(bassGain);
+      bassGain.connect(ctx.destination);
+      bass.start(now);
+      bass.stop(now + 0.13);
     } catch {
       // Ignore audio errors
     }
@@ -2308,8 +2540,14 @@
     if (track) {
       track.style.transform = 'none';
       if (state.settings.view === 'scroll') {
-        const offsetInPassage = node.el.offsetLeft - passageEl.clientWidth * 0.35;
-        passageEl.scrollLeft = Math.max(0, offsetInPassage);
+        const passageRect = passageEl.getBoundingClientRect();
+        const charRect = node.el.getBoundingClientRect();
+        const caretCenter = charRect.left - passageRect.left + passageEl.scrollLeft + charRect.width / 2;
+        const maxScroll = Math.max(0, passageEl.scrollWidth - passageEl.clientWidth);
+        passageEl.scrollLeft = Math.max(0, Math.min(
+          caretCenter - passageEl.clientWidth / 2,
+          maxScroll
+        ));
       }
     }
 
@@ -2603,7 +2841,7 @@
           resetTest();
         }
       })),
-      ...[['normal', 'Normal'], ['punctuation', 'Punctuation'], ['numbers', 'Numbers'], ['code', 'Code']].map(([v, l]) => ({
+      ...[['normal', 'Normal'], ['long-words', 'Long & Difficult'], ['punctuation', 'Punctuation'], ['numbers', 'Numbers'], ['code', 'Code']].map(([v, l]) => ({
         label: `Text Type: ${l}`,
         action: () => {
           state.typingMode = v;
@@ -2687,7 +2925,7 @@
     modal.innerHTML = `
       <h2 class="section-title" style="margin:0;">Keyboard Shortcuts</h2>
       <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">Tab</strong> — Restart test</p>
-      <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">Ctrl+K / Cmd+K</strong> — Command palette</p>
+      <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">${getCommandShortcutLabel()}</strong> — Command palette</p>
       <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">?</strong> — Show this cheat-sheet</p>
       <p class="empty-state" style="margin:0;"><strong style="color:var(--accent-text);">Backspace</strong> — Delete last character</p>
       <button type="button" class="btn" id="shortcut-close-btn">Close</button>
@@ -3028,6 +3266,17 @@
     }
   }
 
+  function handleMobileTypingInput(event) {
+    const input = event.currentTarget;
+    if (!event.inputType || event.inputType.startsWith('insert')) {
+      const text = typeof event.data === 'string' ? event.data : input.value;
+      for (const key of text) {
+        handleKeydown(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      }
+    }
+    input.value = '';
+  }
+
   function handleKeydown(e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -3135,10 +3384,6 @@
       currentNode.el.classList.add('incorrect');
       currentNode.el.classList.remove('correct');
       recordError(currentNode.expected, state.cursor);
-      const track = passageEl.querySelector('.passage-track');
-      if (wIdx !== -1 && track && track.children[wIdx]) {
-        track.children[wIdx].classList.add('has-error');
-      }
     }
 
     pulseStage(isCorrect);
@@ -3151,15 +3396,19 @@
 
     if (state.startTime) {
       const mins = (performance.now() - state.startTime) / 60000;
-      const liveWpm = mins > 0 ? Math.round((state.correctKeystrokes / 5) / mins) : 0;
+      const firstWordLength = state.words[0]?.length ?? 0;
+      const hasCompletedFirstWord = firstWordLength > 0 && state.cursor >= firstWordLength;
+      const liveWpm = hasCompletedFirstWord && mins > 0
+        ? Math.round((state.correctKeystrokes / 5) / mins)
+        : null;
       const liveAcc = calculateAccuracy(state.correctKeystrokes, state.totalKeystrokes);
-      if (hudWpmEl) hudWpmEl.textContent = String(liveWpm);
+      if (hudWpmEl) hudWpmEl.textContent = liveWpm === null ? '--' : String(liveWpm);
       if (hudAccEl) hudAccEl.textContent = `${liveAcc}%`;
       if (state.timeMode === 'words' && hudTimeEl) {
         hudTimeEl.textContent = `${Math.floor((performance.now() - state.startTime) / 1000)}s`;
       }
       if (state.settings.showLiveWpm && liveWpmEl) {
-        liveWpmEl.textContent = `${liveWpm} WPM`;
+        liveWpmEl.textContent = liveWpm === null ? '-- WPM' : `${liveWpm} WPM`;
       }
     }
 
@@ -3214,7 +3463,7 @@
       if (hudTimeEl) hudTimeEl.textContent = '0s';
     }
 
-    if (hudWpmEl) hudWpmEl.textContent = '0';
+    if (hudWpmEl) hudWpmEl.textContent = '--';
     if (hudAccEl) hudAccEl.textContent = '100%';
     if (hudAvgWpmEl) {
       const prev = loadAttempts();
@@ -3223,7 +3472,7 @@
     }
 
     if (liveWpmEl) {
-      liveWpmEl.textContent = '0 WPM';
+      liveWpmEl.textContent = '-- WPM';
     }
     resultsEl.classList.add('hidden');
     resultsEl.innerHTML = '';
@@ -3274,11 +3523,19 @@
   function init() {
     injectStyles();
     buildAppShell();
+    initializePointerGlow();
     resetTest();
     renderHistory();
     runStartupSequence();
 
-    document.addEventListener('keydown', handleKeydown);
+    document.addEventListener('keydown', (event) => {
+      const mobileInputCharacter = event.target === mobileTypingInputEl
+        && event.key.length === 1
+        && !event.ctrlKey
+        && !event.altKey
+        && !event.metaKey;
+      if (!mobileInputCharacter) handleKeydown(event);
+    });
     window.addEventListener('resize', updateCaretPosition);
     window.addEventListener('pagehide', disposeResultsKeyboard);
     window.addEventListener('blur', pauseTest);
