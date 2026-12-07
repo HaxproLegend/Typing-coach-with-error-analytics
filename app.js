@@ -2290,8 +2290,8 @@
         playTone(ctx, now, 'triangle', 260, 145, 0.075, 0.052);
         break;
       default:
-        playTone(ctx, now, 'triangle', 390, 155, 0.085, 0.085);
-        playTone(ctx, now, 'sine', 125, 82, 0.1, 0.028);
+        playTone(ctx, now, 'triangle', 390, 155, 0.085, 0.16);
+        playTone(ctx, now, 'sine', 125, 82, 0.1, 0.05);
     }
   }
 
@@ -2311,29 +2311,51 @@
         return;
       }
 
-      const beep = ctx.createOscillator();
-      const beepGain = ctx.createGain();
-      beep.type = 'square';
-      beep.frequency.setValueAtTime(150, now);
-      beep.frequency.exponentialRampToValueAtTime(68, now + 0.11);
-      beepGain.gain.setValueAtTime(0.045, now);
-      beepGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      beep.connect(beepGain);
-      beepGain.connect(ctx.destination);
-      beep.start(now);
-      beep.stop(now + 0.12);
+      const duration = 0.12;
+      const noiseBuffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
+      const noiseData = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noiseData.length; i++) {
+        noiseData[i] = Math.random() * 2 - 1;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(360, now);
+      filter.Q.value = 0.7;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.055, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + duration);
+
+      const tone = ctx.createOscillator();
+      const toneGain = ctx.createGain();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(92, now);
+      tone.frequency.exponentialRampToValueAtTime(58, now + 0.1);
+      toneGain.gain.setValueAtTime(0.035, now);
+      toneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      tone.connect(toneGain);
+      toneGain.connect(ctx.destination);
+      tone.start(now);
+      tone.stop(now + 0.105);
 
       const bass = ctx.createOscillator();
       const bassGain = ctx.createGain();
       bass.type = 'sine';
-      bass.frequency.setValueAtTime(52, now);
-      bass.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+      bass.frequency.setValueAtTime(48, now);
+      bass.frequency.exponentialRampToValueAtTime(38, now + 0.11);
       bassGain.gain.setValueAtTime(0.012, now);
-      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
       bass.connect(bassGain);
       bassGain.connect(ctx.destination);
       bass.start(now);
-      bass.stop(now + 0.13);
+      bass.stop(now + 0.12);
     } catch {
       // Ignore audio errors
     }
